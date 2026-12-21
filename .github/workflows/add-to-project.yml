@@ -1,0 +1,12 @@
+name: Add to project
+on:
+  issues:
+    types: [opened, transferred]
+permissions: {}
+jobs:
+  add:
+    uses: byhofman/pipeline-templates/.github/workflows/add-to-project.yml@v4
+    with:
+      project-url: https://github.com/users/byhofman/projects/10
+    secrets:
+      FACTORY_PROJECT_TOKEN: ${{ secrets.FACTORY_PROJECT_TOKEN }}
