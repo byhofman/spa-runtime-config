@@ -1,3 +1,4 @@
+# A public repository cannot call pipeline-templates (private), so this inlines its add-to-project.yml (v4.6.0).
 name: Add to project
 on:
   issues:
@@ -5,8 +6,9 @@ on:
 permissions: {}
 jobs:
   add:
-    uses: byhofman/pipeline-templates/.github/workflows/add-to-project.yml@v4
-    with:
-      project-url: https://github.com/users/byhofman/projects/10
-    secrets:
-      FACTORY_PROJECT_TOKEN: ${{ secrets.FACTORY_PROJECT_TOKEN }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/add-to-project@v2
+        with:
+          project-url: https://github.com/users/byhofman/projects/10
+          github-token: ${{ secrets.FACTORY_PROJECT_TOKEN }}
