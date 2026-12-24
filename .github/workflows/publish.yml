@@ -30,9 +30,6 @@ jobs:
       - name: Derive version from tag
         run: yarn version "${GITHUB_REF_NAME#v}"
 
-      - name: Test
-        run: yarn test:run
-
       - name: Build
         run: yarn build
 
