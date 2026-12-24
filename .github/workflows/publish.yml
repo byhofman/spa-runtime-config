@@ -1,41 +1,78 @@
-name: Publish npm Package
+# Copied from byhofman/pipeline-templates v4.6.3, .github/workflows/release-npm-package.yml; the test step is left out (tests run locally, never in CI)
+name: Release npm package
 
 on:
   push:
     tags:
       - 'v*'
 
+concurrency:
+  group: release-npm-package-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
-  publish:
+  version:
+    name: Resolve version
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.semver.outputs.version }}
+      is-prerelease: ${{ steps.semver.outputs.is-prerelease }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - id: semver
+        uses: ./.github/actions/resolve-version
+
+  release:
+    name: Build & publish package
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      IS_PRERELEASE: ${{ needs.version.outputs.is-prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: yarn
+        uses: ./.github/actions/setup-yarn
         with:
-          node-version: '20'
-          registry-url: 'https://npm.pkg.github.com'
-          scope: '@byhofman'
+          project-name: spa-runtime-config
+          package-directory: .
+          node-version: '22.x'
+          npm-auth-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Derive version from tag
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
-
-      - name: Install
-        run: npm ci
-
-      - name: Test
-        run: npm run test:run
+      - name: Set version in package.json
+        uses: ./.github/actions/set-version
+        with:
+          version: ${{ env.VERSION }}
+          kind: npm
+          file: package.json
 
       - name: Build
-        run: npm run build
+        run: yarn build
 
-      - name: Publish to GitHub Packages
-        run: npm publish
+      - name: Publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          YARN_NPM_PUBLISH_REGISTRY: https://npm.pkg.github.com
+          YARN_NPM_REGISTRY_SERVER: https://npm.pkg.github.com
+          YARN_NPM_ALWAYS_AUTH: 'true'
+          YARN_NPM_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "${IS_PRERELEASE}" == "true" ]]; then
+            args+=(--tag next)
+            echo "Prerelease: publishing under the 'next' dist-tag."
+          fi
+          yarn npm publish "${args[@]}"
+
+      - name: Upsert GitHub release
+        uses: ./.github/actions/upsert-release
+        with:
+          prerelease: ${{ env.IS_PRERELEASE }}
+          token: ${{ secrets.GITHUB_TOKEN }}

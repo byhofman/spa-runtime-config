@@ -5,15 +5,20 @@ export default defineConfig({
   plugins: [
     dts({
       include: ['src'],
+      exclude: ['src/**/*.test.ts'],
       bundleTypes: true,
     }),
   ],
   build: {
     lib: {
-      entry: 'src/index.ts',
-      name: 'SpaRuntimeConfig',
-      fileName: 'spa-runtime-config',
+      entry: {
+        'spa-runtime-config': 'src/index.ts',
+        vite: 'src/vite.ts',
+      },
       formats: ['es'],
+    },
+    rolldownOptions: {
+      external: [/^node:/, 'vite'],
     },
   },
 })

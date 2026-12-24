@@ -1,0 +1,69 @@
+# Copied from byhofman/pipeline-templates v4.6.3, .github/actions/setup-yarn/action.yml
+name: Set up Yarn
+description: >-
+  Locate the package, install Node.js, enable Corepack and run a locked
+  `yarn install --immutable` at the Yarn root.
+
+inputs:
+  project-name:
+    description: Package under src/. Used for the default package-directory.
+    required: true
+  package-directory:
+    description: Package to build and test. Empty defaults to src/<project-name>. Must hold a package.json.
+    required: false
+    default: ''
+  install-directory:
+    description: Where `yarn install --immutable` runs (the Yarn root).
+    required: false
+    default: '.'
+  node-version:
+    description: Node.js version for actions/setup-node.
+    required: false
+    default: '22.x'
+  npm-auth-token:
+    description: >-
+      Token for private registries, exposed to the install as NODE_AUTH_TOKEN. Pass
+      secrets.NPM_AUTH_TOKEN or secrets.GITHUB_TOKEN (GitHub Packages needs packages:read).
+    required: false
+    default: ''
+
+outputs:
+  package-directory:
+    description: The resolved package directory.
+    value: ${{ steps.package.outputs.package-directory }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve package directory
+      id: package
+      shell: bash
+      env:
+        PROJECT_NAME: ${{ inputs.project-name }}
+        PACKAGE_DIRECTORY: ${{ inputs.package-directory }}
+      run: |
+        set -euo pipefail
+        dir="${PACKAGE_DIRECTORY:-src/${PROJECT_NAME}}"
+        if [[ ! -f "${dir}/package.json" ]]; then
+          echo "::error::No package.json found at ${dir}/package.json."; exit 1
+        fi
+        echo "package-directory=${dir}" >> "$GITHUB_OUTPUT"
+        echo "Using package directory ${dir}"
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Enable Corepack
+      shell: bash
+      run: |
+        set -euo pipefail
+        corepack enable
+        yarn --version
+
+    - name: Install
+      shell: bash
+      working-directory: ${{ inputs.install-directory }}
+      env:
+        NODE_AUTH_TOKEN: ${{ inputs.npm-auth-token }}
+      run: yarn install --immutable
