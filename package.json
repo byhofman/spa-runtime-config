@@ -1,6 +1,6 @@
 {
   "name": "@byhofman/spa-runtime-config",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packageManager": "yarn@4.5.3",
   "type": "module",
   "license": "MIT",
@@ -12,8 +12,12 @@
   "types": "./dist/spa-runtime-config.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/spa-runtime-config.js",
-      "types": "./dist/spa-runtime-config.d.ts"
+      "types": "./dist/spa-runtime-config.d.ts",
+      "import": "./dist/spa-runtime-config.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
     }
   },
   "repository": {
@@ -33,6 +37,14 @@
   },
   "dependencies": {
     "axios": "^1.21.1"
+  },
+  "peerDependencies": {
+    "vite": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@microsoft/api-extractor": "^7.60.1",

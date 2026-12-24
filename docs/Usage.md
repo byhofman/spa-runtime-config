@@ -5,7 +5,7 @@ A utility for loading runtime configuration in Vite-based frontend applications.
 ## Installation
 
 ```bash
-npm install @byhofman/spa-runtime-config
+yarn add @byhofman/spa-runtime-config
 ```
 
 ## Configuration files
