@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
-import { startWatching, type WatchForNewVersionOptions } from './watchForNewVersion'
+import { startWatching, type AfterNavigationHook, type WatchForNewVersionOptions } from './watchForNewVersion'
 
 const INTERVAL = 60_000
 
@@ -10,14 +10,29 @@ let visibility: DocumentVisibilityState
 let stop: () => void
 
 function fakeRouter() {
-    const hooks = new Set<() => void>()
+    const hooks = new Set<AfterNavigationHook>()
+    let current = '/'
+    let next = 0
+    const run = (path: string, failure?: unknown) => {
+        const from = { path: current }
+        if (!failure) {
+            current = path
+        }
+        hooks.forEach((hook) => hook({ path }, from, failure))
+    }
     return {
-        afterEach(hook: () => void) {
+        afterEach(hook: AfterNavigationHook) {
             hooks.add(hook)
             return () => hooks.delete(hook)
         },
-        navigate() {
-            hooks.forEach((hook) => hook())
+        navigate(path = `/page-${++next}`) {
+            run(path)
+        },
+        abort(path: string) {
+            run(path, new Error('navigation aborted'))
+        },
+        replaceQuery() {
+            run(current)
         },
         get hookCount() {
             return hooks.size
@@ -80,12 +95,40 @@ describe('watchForNewVersion', () => {
         expect(reload).not.toHaveBeenCalled()
     })
 
-    it('fetches version.json under the base path without the HTTP cache', async () => {
-        watch({ basePath: '/app' })
+    it.each([
+        ['/app', 'http://localhost:3000/app/version.json'],
+        ['/app/', 'http://localhost:3000/app/version.json'],
+        ['./', 'http://localhost:3000/shop/version.json'],
+        ['', 'http://localhost:3000/shop/version.json'],
+    ])('fetches version.json under the base path %j without the HTTP cache', async (basePath, expected) => {
+        document.head.innerHTML = '<base href="http://localhost:3000/shop/">'
+        watch({ basePath })
 
         await vi.advanceTimersByTimeAsync(INTERVAL)
 
-        expect(fetchMock).toHaveBeenCalledWith('/app/version.json', { cache: 'no-store' })
+        expect(fetchMock).toHaveBeenCalledWith(expected, expect.objectContaining({ cache: 'no-store' }))
+    })
+
+    it('does not reload on a navigation that was aborted, cancelled or duplicated', async () => {
+        const router = fakeRouter()
+        watch({ router })
+        await deployAndCheck('v2')
+
+        router.abort('/elsewhere')
+
+        expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('does not reload when only the query or hash of the current route changes', async () => {
+        const router = fakeRouter()
+        watch({ router })
+        await deployAndCheck('v2')
+
+        router.replaceQuery()
+        expect(reload).not.toHaveBeenCalled()
+
+        router.navigate('/elsewhere')
+        expect(reload).toHaveBeenCalledOnce()
     })
 
     it('waits for the next route change before reloading', async () => {
@@ -144,7 +187,7 @@ describe('watchForNewVersion', () => {
         expect(reload).toHaveBeenCalledOnce()
     })
 
-    it('reloads at once when a lazy chunk of this build is gone, and prevents the error', () => {
+    it('reloads at once when a lazy chunk of this build is gone, and prevents the error it reloads for', () => {
         watch()
 
         const event = new Event('vite:preloadError', { cancelable: true })
@@ -159,7 +202,9 @@ describe('watchForNewVersion', () => {
         const router = fakeRouter()
         watch({ router, canReload: () => !unsaved })
 
-        window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        const event = new Event('vite:preloadError', { cancelable: true })
+        window.dispatchEvent(event)
+        expect(event.defaultPrevented).toBe(false)
         expect(reload).not.toHaveBeenCalled()
 
         unsaved = false
@@ -178,6 +223,62 @@ describe('watchForNewVersion', () => {
         watch({ router: reloadedRouter })
         await vi.advanceTimersByTimeAsync(INTERVAL)
         reloadedRouter.navigate()
+
+        expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('leaves a chunk error to the app when this tab already reloaded for it', () => {
+        watch()
+        window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        stop()
+
+        watch()
+        const event = new Event('vite:preloadError', { cancelable: true })
+        window.dispatchEvent(event)
+
+        expect(event.defaultPrevented).toBe(false)
+        expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('still reloads for a real deploy after a chunk-error reload brought back the same build', async () => {
+        watch()
+        window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        stop()
+
+        const router = fakeRouter()
+        watch({ router })
+        await deployAndCheck('v2')
+        router.navigate()
+
+        expect(reload).toHaveBeenCalledTimes(2)
+    })
+
+    it('stops after one round when two versions alternate', async () => {
+        const reloadRound = async (running: string, deployed: string) => {
+            const router = fakeRouter()
+            watch({ router, version: running })
+            await deployAndCheck(deployed)
+            router.navigate()
+            stop()
+        }
+
+        await reloadRound('v1', 'v2')
+        await reloadRound('v2', 'v1')
+        await reloadRound('v1', 'v2')
+        await reloadRound('v2', 'v1')
+
+        expect(reload).toHaveBeenCalledTimes(2)
+    })
+
+    it('reloads without the loop guard when sessionStorage is blocked', async () => {
+        vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+            throw new DOMException('The operation is insecure.', 'SecurityError')
+        })
+        const router = fakeRouter()
+        watch({ router })
+
+        await deployAndCheck('v2')
+        router.navigate()
 
         expect(reload).toHaveBeenCalledOnce()
     })
@@ -256,6 +357,25 @@ describe('watchForNewVersion', () => {
         await vi.advanceTimersByTimeAsync(INTERVAL)
 
         expect(fetchMock).toHaveBeenCalled()
+    })
+
+    it('stop() cancels a check in flight, so its late answer does not reload', async () => {
+        let answer: (response: Response) => void = () => {}
+        let signal: AbortSignal | undefined
+        fetchMock.mockImplementation((_, init) => {
+            signal = init?.signal ?? undefined
+            return new Promise<Response>((resolve) => (answer = resolve))
+        })
+        visibility = 'hidden'
+        watch()
+
+        await vi.advanceTimersByTimeAsync(INTERVAL)
+        stop()
+        answer(new Response(JSON.stringify({ version: 'v2' }), { status: 200 }))
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(signal?.aborted).toBe(true)
+        expect(reload).not.toHaveBeenCalled()
     })
 
     it('stop() removes every listener, the interval and the navigation hook', async () => {

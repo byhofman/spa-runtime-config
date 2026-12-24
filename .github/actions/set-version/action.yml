@@ -1,0 +1,64 @@
+# Copied from byhofman/pipeline-templates v4.6.3, .github/actions/set-version/action.yml
+name: Set version
+description: >-
+  Stamp a resolved version into a project file before building, so it flows into the
+  produced artifacts. The tag is the single source of truth; the file is never
+  hand-maintained.
+
+inputs:
+  version:
+    description: Version to write (no leading v).
+    required: true
+  kind:
+    description: 'Project file format: dotnet (Directory.Build.props) or npm (package.json).'
+    required: true
+  file:
+    description: >-
+      Path to the project file. Empty defaults to Directory.Build.props for dotnet,
+      package.json for npm.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Write version
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        KIND: ${{ inputs.kind }}
+        FILE: ${{ inputs.file }}
+      run: |
+        set -euo pipefail
+
+        file="${FILE}"
+        case "${KIND}" in
+          dotnet) [[ -z "${file}" ]] && file="Directory.Build.props" ;;
+          npm)    [[ -z "${file}" ]] && file="package.json" ;;
+          *) echo "::error::Unknown kind '${KIND}'. Expected 'dotnet' or 'npm'."; exit 1 ;;
+        esac
+
+        if [[ ! -f "${file}" ]]; then
+          echo "::error::${file} not found."; exit 1
+        fi
+
+        case "${KIND}" in
+          dotnet)
+            if grep -q '<Version>' "${file}"; then
+              sed -i -E "s#<Version>[^<]*</Version>#<Version>${VERSION}</Version>#g" "${file}"
+            else
+              sed -i "s#</Project>#  <PropertyGroup>\n    <Version>${VERSION}</Version>\n  </PropertyGroup>\n</Project>#" "${file}"
+            fi
+            grep -n '<Version>' "${file}"
+            ;;
+          npm)
+            # npm version --no-git-tag-version rewrites the file with npm's own semantics,
+            # which reformats it. jq preserves the rest of the document as-is.
+            tmp="$(mktemp)"
+            jq --arg v "${VERSION}" '.version = $v' "${file}" > "${tmp}"
+            mv "${tmp}" "${file}"
+            jq -r '"version: " + .version' "${file}"
+            ;;
+        esac
+
+        echo "Version ${VERSION} written to ${file}"

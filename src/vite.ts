@@ -15,24 +15,25 @@ export function versionFile(options: VersionFileOptions = {}): Plugin {
         gitCommit: readGitCommit,
         now: () => new Date(),
     })
-    let isBuild = false
+    let marksBuild = false
 
     return {
         name: '@byhofman/spa-runtime-config:version-file',
-        config() {
-            return { define: { 'import.meta.env.VITE_APP_BUILD_ID': JSON.stringify(buildId) } }
-        },
         configResolved(config) {
-            isBuild = config.command === 'build'
+            // Only a built page outside prototype mode is marked: without the marker watchForNewVersion stays idle,
+            // so neither the dev server nor a prototype build ever polls or reloads.
+            marksBuild = config.command === 'build' && config.mode !== 'prototype'
         },
         transformIndexHtml() {
-            // Only a built page is marked: without the marker watchForNewVersion stays idle, so dev never polls.
-            if (!isBuild) {
+            if (!marksBuild) {
                 return
             }
             return [{ tag: 'meta', attrs: { name: BUILD_ID_META_NAME, content: buildId }, injectTo: 'head' }]
         },
         generateBundle() {
+            if (!marksBuild) {
+                return
+            }
             this.emitFile({
                 type: 'asset',
                 fileName: VERSION_FILE_NAME,

@@ -44,18 +44,16 @@ export default defineConfig({
 ```ts
 import { watchForNewVersion } from '@byhofman/spa-runtime-config'
 
-const isPrototype = import.meta.env.MODE === 'prototype'
-
 watchForNewVersion({
   router,
   canReload: () => !editor.hasUnsavedChanges,
-  disabled: isPrototype,
+  basePath: import.meta.env.BASE_URL,
 })
 ```
 
 ### The plugin: `versionFile(options?)`
 
-On `vite build` it writes `version.json` (`{ "version": "<build id>" }`) into the build output and marks `index.html` with `<meta name="app-build-id" content="<build id>">`, which is how the running page knows its own version. It also defines `import.meta.env.VITE_APP_BUILD_ID` for the app's own use (an about screen, error reports); declare it in the app's `ImportMetaEnv` to type it.
+On `vite build`, except in prototype mode (`--mode prototype`), it writes `version.json` (`{ "version": "<build id>" }`) into the build output and marks `index.html` with `<meta name="app-build-id" content="<build id>">`, which is how the running page knows its own version.
 
 The build id is, in order:
 
@@ -71,30 +69,30 @@ The server must not cache `version.json`; the watcher asks with `cache: 'no-stor
 
 Fetches `<basePath>version.json` when the window gains focus, when the page becomes visible again, and on an interval. When the deployed version differs from the running one, it reloads at the next safe moment:
 
-- the next route change (`router.afterEach`), or
+- the next route change to another path (`router.afterEach`; a failed, aborted or duplicated navigation and a change of only the query or hash do not count), or
 - the page being hidden (another tab, the app in the background, the screen off).
 
 `canReload()` is asked at each of those moments; while it returns `false` the reload waits for the next one.
 
-A `vite:preloadError` (a lazy chunk of the running build is gone from the server) counts as a new version found. It is the one case that reloads at once, without waiting for a route change: the click that needed the chunk cannot finish, and the next navigation would fail the same way. `canReload()` still applies; the error's default is prevented either way.
+A `vite:preloadError` (a lazy chunk of the running build is gone from the server) counts as a new version found. It is the one case that reloads at once, without waiting for a route change: the click that needed the chunk cannot finish, and the next navigation would fail the same way. `canReload()` and the loop guard still apply. Only when it reloads does it prevent the error's default; otherwise Vite throws as usual, so the app's own error handling runs.
 
 | Option | Default | |
 |---|---|---|
 | `router` | — | Anything with `afterEach(hook)`; a vue-router instance fits as is. Without it, only a hidden page triggers the reload. |
 | `canReload` | always `true` | Return `false` while the page holds unsaved state. |
-| `disabled` | `false` | Pass the app's prototype flag (`import.meta.env.MODE === 'prototype'` for `vite --mode prototype`). |
-| `basePath` | `'/'` | Pass `import.meta.env.BASE_URL` when the app is served from a sub-path. |
+| `disabled` | `false` | Turns the watcher off. Prototype mode needs no flag: the plugin does not mark a prototype build. |
+| `basePath` | `'/'` | Pass `import.meta.env.BASE_URL` when the app is served from a sub-path. An absolute path (`/app` or `/app/`) is used as is. A relative one (`./`) is resolved against the document, the anchor index.html's own `./assets/…` already resolve against, so it holds wherever a relative-base build loads at all (hash routing, a static folder). |
 | `interval` | 5 minutes | Milliseconds between checks while the page is open. |
 | `version` | the `app-build-id` meta tag | The running build id. |
 
-It returns `stop()`, which removes every listener, the interval and the router hook.
+It returns `stop()`, which removes every listener, the interval and the router hook, and aborts a check in flight.
 
 ### What it never does
 
 - **Never reloads mid-edit.** Only at a route change or when the page is hidden, and never while `canReload()` returns `false`.
 - **Never runs in an installed shell.** Capacitor (`Capacitor.isNativePlatform()`) and Tauri (`__TAURI_INTERNALS__` / `__TAURI__`) bundle their assets, so there is nothing to reload into.
-- **Never runs in dev or prototype mode.** The plugin marks only built pages, so under `vite` (and `vite --mode prototype`) the watcher finds no build id and stays idle; `disabled` covers a prototype build.
-- **Never loops.** If the page that comes back after a reload still runs the build it reloaded away from (a cache, a rollout in progress), it does not reload for it again in that tab.
+- **Never runs in dev or prototype mode.** The plugin marks only pages built outside prototype mode and writes `version.json` only for them, so under `vite` and in a `--mode prototype` serve or build the watcher finds no build id and stays idle.
+- **Never loops.** A tab reloads from one build toward another once per session. If the page that comes back still runs the old build (a cache, a rollout in progress), or two versions alternate behind a load balancer, it stops after one round; a reload toward a different version, such as a real deploy after a chunk-error reload while offline, still happens. Where `sessionStorage` is blocked there is no guard.
 - **Never surfaces a failed check.** A fetch that fails or returns something other than a version file is ignored and retried at the next trigger.
 
 ## Runtime configuration
@@ -113,4 +111,4 @@ yarn coverage     # run tests with coverage report
 
 ## Publishing
 
-The `.github/workflows/publish.yml` pipeline runs on every `v`-prefixed tag push (e.g. `v1.2.0`). It installs dependencies, runs tests, builds the package, and publishes it to GitHub Packages with the version taken from the tag.
+The `.github/workflows/publish.yml` pipeline runs on every `v`-prefixed tag push (e.g. `v1.2.0`). It is a copy of `release-npm-package.yml` from `byhofman/pipeline-templates` (the version is in its first line), with the actions it uses copied under `.github/actions/`, because this public repository cannot use the private templates. It validates the tag as semver, writes that version into `package.json`, installs with Yarn, builds and publishes to GitHub Packages, a prerelease under the `next` dist-tag, and then publishes the GitHub Release with the notes from the annotated tag. It runs no tests; they run locally.
