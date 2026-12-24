@@ -1,9 +1,12 @@
 {
   "name": "@byhofman/spa-runtime-config",
   "version": "0.1.0",
+  "packageManager": "yarn@4.5.3",
   "type": "module",
   "license": "MIT",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "main": "./dist/spa-runtime-config.js",
   "module": "./dist/spa-runtime-config.js",
   "types": "./dist/spa-runtime-config.d.ts",
