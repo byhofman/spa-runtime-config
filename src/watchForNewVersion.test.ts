@@ -203,14 +203,14 @@ describe('watchForNewVersion', () => {
         expect(reload).toHaveBeenCalledOnce()
     })
 
-    it('reloads at once when a lazy chunk of this build is gone, and prevents the error it reloads for', async () => {
+    it('reloads as soon as the site answers when a lazy chunk of this build is gone, and leaves the error to the app', async () => {
         watch()
 
         const event = new Event('vite:preloadError', { cancelable: true })
         window.dispatchEvent(event)
         await settle()
 
-        expect(event.defaultPrevented).toBe(true)
+        expect(event.defaultPrevented).toBe(false)
         expect(reload).toHaveBeenCalledOnce()
     })
 
@@ -469,9 +469,11 @@ describe('watchForNewVersion', () => {
         watch()
         deployedVersion = new Error('site down')
 
-        window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        const event = new Event('vite:preloadError', { cancelable: true })
+        window.dispatchEvent(event)
         await settle()
 
+        expect(event.defaultPrevented).toBe(false)
         expect(reload).not.toHaveBeenCalled()
     })
 
@@ -523,5 +525,91 @@ describe('watchForNewVersion', () => {
         expect(await watcher.safeMoment()).toBe(false)
         watcher.stop()
         expect(reload).not.toHaveBeenCalled()
+    })
+
+    describe('while the check before a reload is under way', () => {
+        let answer: (version: string) => void
+        const holdTheNextCheck = () => {
+            fetchMock.mockImplementationOnce(
+                (_, init) =>
+                    new Promise<Response>((resolve, reject) => {
+                        answer = (version) => resolve(new Response(JSON.stringify({ version }), { status: 200 }))
+                        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+                    }),
+            )
+        }
+
+        it('stop() drops it, so its late answer does not reload', async () => {
+            const router = fakeRouter()
+            watch({ router })
+            await deployAndCheck('v2')
+            holdTheNextCheck()
+
+            router.navigate()
+            stop()
+            answer('v2')
+            await settle()
+
+            expect(reload).not.toHaveBeenCalled()
+        })
+
+        it('two moments at once share one check and reload once', async () => {
+            const router = fakeRouter()
+            const watcher = watch({ router })
+            await deployAndCheck('v2')
+            const checksBefore = fetchMock.mock.calls.length
+            holdTheNextCheck()
+
+            router.navigate()
+            const moment = watcher.safeMoment()
+            answer('v2')
+
+            expect(await moment).toBe(true)
+            expect(fetchMock.mock.calls.length - checksBefore).toBe(1)
+            expect(reload).toHaveBeenCalledOnce()
+        })
+
+        it('does not reload when canReload turns false before the answer comes', async () => {
+            let unsaved = false
+            const router = fakeRouter()
+            watch({ router, canReload: () => !unsaved })
+            await deployAndCheck('v2')
+            holdTheNextCheck()
+
+            router.navigate()
+            unsaved = true
+            answer('v2')
+            await settle()
+
+            expect(reload).not.toHaveBeenCalled()
+        })
+
+        it('does not reload a page hidden at the start that is back in front when the answer comes', async () => {
+            watch()
+            await deployAndCheck('v2')
+            holdTheNextCheck()
+
+            setVisibility('hidden')
+            visibility = 'visible'
+            answer('v2')
+            await settle()
+
+            expect(reload).not.toHaveBeenCalled()
+        })
+
+        it('gives up on a check that hangs, and takes the next moment', async () => {
+            const router = fakeRouter()
+            watch({ router })
+            await deployAndCheck('v2')
+            holdTheNextCheck()
+
+            router.navigate()
+            await vi.advanceTimersByTimeAsync(5000)
+            expect(reload).not.toHaveBeenCalled()
+
+            router.navigate()
+            await settle()
+            expect(reload).toHaveBeenCalledOnce()
+        })
     })
 })

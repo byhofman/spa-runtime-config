@@ -72,9 +72,9 @@ Fetches `<basePath>version.json` when the window gains focus, when the page beco
 - the next route change to another path (`router.afterEach`; a failed, aborted or duplicated navigation and a change of only the query or hash do not count), or
 - the page being hidden (another tab, the app in the background, the screen off).
 
-`canReload()` is asked at each of those moments; while it returns `false` the reload waits for the next one. At each moment the watcher also fetches `version.json` once more and reloads only when it answers, so a reload never lands on the browser's error page while the site is down or the device is offline (`navigator.onLine` false). A version that was rolled back before the reload is dropped.
+`canReload()` is asked at each of those moments; while it returns `false` the reload waits for the next one. At each moment the watcher also fetches `version.json` once more and reloads only when it answers within 5 seconds (and, for a hidden page, while the page is still hidden), so a reload never lands on the browser's error page while the site is down or the device is offline (`navigator.onLine` false). A version that was rolled back before the reload is dropped.
 
-A `vite:preloadError` (a lazy chunk of the running build is gone from the server) counts as a new version found. It is the one case that reloads at once, without waiting for a route change: the click that needed the chunk cannot finish, and the next navigation would fail the same way. `canReload()`, the offline check, the reachability check and the loop guard still apply. Offline, while `canReload()` says no, or after this tab already reloaded for it, the error keeps its default, so Vite throws as usual and the app's own error handling runs.
+A `vite:preloadError` (a lazy chunk of the running build is gone from the server) counts as a new version found. It is the one case that reloads without waiting for a route change, as soon as `version.json` answers: the click that needed the chunk cannot finish, and the next navigation would fail the same way. `canReload()`, the offline check and the loop guard still apply. The error is never prevented, so Vite throws as usual and the app's own error handling runs: for the moment until the reload, or for good when none comes (offline, the site down, `canReload()` says no, or this tab already reloaded for it).
 
 | Option | Default | |
 |---|---|---|
@@ -87,7 +87,7 @@ A `vite:preloadError` (a lazy chunk of the running build is gone from the server
 
 It returns a function that stops the watcher (also as `.stop()`): it removes every listener, the interval and the router hook, and aborts a check in flight.
 
-A page that never navigates and is never hidden, such as a kiosk screen or a pairing page, has no safe moment of its own. It calls `.safeMoment()` at a moment it chooses, for example between two items on screen. That reloads only when a new version is known, `canReload()` passes, the device is online and `version.json` answers, and resolves to whether it reloaded:
+A page that never navigates and is never hidden, such as a kiosk screen or a pairing page, has no safe moment of its own. It calls `.safeMoment()` at a moment it chooses, for example between two items on screen. That reloads only when a new version is known, `canReload()` passes, the device is online and `version.json` answers, and resolves to whether it reloaded (while another moment's check is under way, it resolves with that one):
 
 ```ts
 const watcher = watchForNewVersion({ canReload: () => !playing.value })

@@ -31,6 +31,7 @@ export interface WatchForNewVersionOptions {
 
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000
 const RELOADS_KEY = 'spa-runtime-config:reloads'
+const PROBE_TIMEOUT_MS = 5000
 
 /** Stops the watcher when called. */
 export interface NewVersionWatch {
@@ -39,7 +40,8 @@ export interface NewVersionWatch {
     /**
      * Tells the watcher that now is a safe moment to reload, for a page that never navigates and is never hidden,
      * such as a kiosk screen between two items. Reloads only when a new version is known, `canReload()` passes and
-     * the version file answers; resolves to whether it reloaded.
+     * the version file answers; resolves to whether it reloaded. While another moment's check is under way, it
+     * resolves with that one.
      */
     safeMoment(): Promise<boolean>
 }
@@ -58,7 +60,7 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
     let deployedVersion: string | undefined
     let chunkMissing = false
     let checking = false
-    let probing = false
+    let probe: Promise<boolean> | undefined
     let stopped = false
     const inFlight = new AbortController()
 
@@ -73,27 +75,35 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
 
     // A reload while the site does not answer leaves the browser's error page, which an unattended screen never
     // leaves. So the version file is fetched once more right before, and the page reloads only when it answers.
-    const reloadIfReachable = async (): Promise<boolean> => {
-        if (probing || !reloadId()) {
+    // `stillSafe` is asked again once it has: a hidden page may be back in front of its user by then.
+    const reloadIfReachable = (stillSafe: () => boolean = () => true): Promise<boolean> => {
+        if (probe) {
+            return probe
+        }
+        if (!reloadId()) {
+            return Promise.resolve(false)
+        }
+        probe = probeAndReload(stillSafe).finally(() => {
+            probe = undefined
+        })
+        return probe
+    }
+
+    const probeAndReload = async (stillSafe: () => boolean): Promise<boolean> => {
+        const answer = await fetchDeployedVersion(versionUrl, inFlight.signal, PROBE_TIMEOUT_MS)
+        if (!answer || stopped) {
             return false
         }
-        probing = true
-        try {
-            const answer = await fetchDeployedVersion(versionUrl, inFlight.signal)
-            if (!answer || stopped) {
+        if (answer === runningVersion) {
+            deployedVersion = undefined
+            if (!chunkMissing) {
                 return false
             }
-            if (answer !== runningVersion) {
-                deployedVersion = answer
-            } else if (!chunkMissing) {
-                deployedVersion = undefined
-                return false
-            }
-        } finally {
-            probing = false
+        } else {
+            deployedVersion = answer
         }
         const id = reloadId()
-        if (!id || !rememberReload(id)) {
+        if (!id || !stillSafe() || !rememberReload(id)) {
             return false
         }
         reload()
@@ -109,8 +119,8 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
             const deployed = await fetchDeployedVersion(versionUrl, inFlight.signal)
             if (deployed && deployed !== runningVersion) {
                 deployedVersion = deployed
-                if (document.visibilityState === 'hidden') {
-                    void reloadIfReachable()
+                if (isHidden()) {
+                    void reloadIfReachable(isHidden)
                 }
             }
         } finally {
@@ -119,22 +129,20 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
     }
 
     const onVisibilityChange = () => {
-        if (document.visibilityState === 'hidden') {
-            void reloadIfReachable()
+        if (isHidden()) {
+            void reloadIfReachable(isHidden)
         } else {
             void check()
         }
     }
     const onFocus = () => void check()
-    // A lazy chunk of this build is gone from the server, so the click that needed it cannot finish:
-    // reload now rather than wait for a navigation that would fail the same way. When the reload cannot
-    // happen (offline, canReload says no, already reloaded for it), the error is left to the app's own handling.
-    const onPreloadError = (event: Event) => {
+    // A lazy chunk of this build is gone from the server, so the click that needed it cannot finish: reload as soon as
+    // the site answers rather than wait for a navigation that would fail the same way. The error itself is never
+    // prevented: a prevented one makes the import resolve to nothing, which the app cannot tell from a bug, while
+    // a thrown one reaches the app's own error handling for the moment until the reload, or for good when none comes.
+    const onPreloadError = () => {
         chunkMissing = true
-        if (reloadId()) {
-            event.preventDefault()
-            void reloadIfReachable()
-        }
+        void reloadIfReachable()
     }
     const onNavigation: AfterNavigationHook = (to, from, failure) => {
         if (!failure && to.path !== from.path) {
@@ -176,9 +184,18 @@ function resolveVersionUrl(basePath: string): string {
     return new URL(VERSION_FILE_NAME, base).href
 }
 
-async function fetchDeployedVersion(url: string, signal: AbortSignal): Promise<string | undefined> {
+// A hung connection (a captive portal, flaky Wi-Fi) would otherwise hold a reload back for minutes and then fire it
+// at no safe moment at all.
+async function fetchDeployedVersion(url: string, stop: AbortSignal, timeoutMs?: number): Promise<string | undefined> {
+    const attempt = new AbortController()
+    const abort = () => attempt.abort()
+    stop.addEventListener('abort', abort)
+    const timer = timeoutMs === undefined ? undefined : setTimeout(abort, timeoutMs)
+    if (stop.aborted) {
+        abort()
+    }
     try {
-        const response = await fetch(url, { cache: 'no-store', signal })
+        const response = await fetch(url, { cache: 'no-store', signal: attempt.signal })
         if (!response.ok) {
             return undefined
         }
@@ -187,7 +204,14 @@ async function fetchDeployedVersion(url: string, signal: AbortSignal): Promise<s
         return typeof version === 'string' && version !== '' ? version : undefined
     } catch {
         return undefined
+    } finally {
+        clearTimeout(timer)
+        stop.removeEventListener('abort', abort)
     }
+}
+
+function isHidden(): boolean {
+    return document.visibilityState === 'hidden'
 }
 
 function readBuildIdMeta(): string | undefined {
