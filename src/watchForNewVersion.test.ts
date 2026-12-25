@@ -41,13 +41,21 @@ function fakeRouter() {
 }
 
 function watch(options: WatchForNewVersionOptions = {}) {
-    stop = startWatching({ version: 'v1', interval: INTERVAL, ...options }, reload)
+    const watcher = startWatching({ version: 'v1', interval: INTERVAL, ...options }, reload)
+    stop = watcher
+    return watcher
+}
+
+function goOffline() {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
 }
 
 function setVisibility(state: DocumentVisibilityState) {
     visibility = state
     document.dispatchEvent(new Event('visibilitychange'))
 }
+
+const settle = () => vi.advanceTimersByTimeAsync(0)
 
 async function deployAndCheck(version: string) {
     deployedVersion = version
@@ -89,7 +97,9 @@ describe('watchForNewVersion', () => {
 
         await vi.advanceTimersByTimeAsync(INTERVAL)
         router.navigate()
+        await settle()
         setVisibility('hidden')
+        await settle()
 
         expect(fetchMock).toHaveBeenCalled()
         expect(reload).not.toHaveBeenCalled()
@@ -128,6 +138,7 @@ describe('watchForNewVersion', () => {
         expect(reload).not.toHaveBeenCalled()
 
         router.navigate('/elsewhere')
+        await settle()
         expect(reload).toHaveBeenCalledOnce()
     })
 
@@ -139,6 +150,7 @@ describe('watchForNewVersion', () => {
         expect(reload).not.toHaveBeenCalled()
 
         router.navigate()
+        await settle()
         expect(reload).toHaveBeenCalledOnce()
     })
 
@@ -149,6 +161,7 @@ describe('watchForNewVersion', () => {
         expect(reload).not.toHaveBeenCalled()
 
         setVisibility('hidden')
+        await settle()
         expect(reload).toHaveBeenCalledOnce()
     })
 
@@ -179,36 +192,42 @@ describe('watchForNewVersion', () => {
 
         await deployAndCheck('v2')
         router.navigate()
+        await settle()
         setVisibility('hidden')
+        await settle()
         expect(reload).not.toHaveBeenCalled()
 
         unsaved = false
         router.navigate()
+        await settle()
         expect(reload).toHaveBeenCalledOnce()
     })
 
-    it('reloads at once when a lazy chunk of this build is gone, and prevents the error it reloads for', () => {
+    it('reloads at once when a lazy chunk of this build is gone, and prevents the error it reloads for', async () => {
         watch()
 
         const event = new Event('vite:preloadError', { cancelable: true })
         window.dispatchEvent(event)
+        await settle()
 
         expect(event.defaultPrevented).toBe(true)
         expect(reload).toHaveBeenCalledOnce()
     })
 
-    it('defers the chunk-error reload to the next safe moment while canReload says no', () => {
+    it('defers the chunk-error reload to the next safe moment while canReload says no', async () => {
         let unsaved = true
         const router = fakeRouter()
         watch({ router, canReload: () => !unsaved })
 
         const event = new Event('vite:preloadError', { cancelable: true })
         window.dispatchEvent(event)
+        await settle()
         expect(event.defaultPrevented).toBe(false)
         expect(reload).not.toHaveBeenCalled()
 
         unsaved = false
         router.navigate()
+        await settle()
         expect(reload).toHaveBeenCalledOnce()
     })
 
@@ -217,24 +236,28 @@ describe('watchForNewVersion', () => {
         watch({ router })
         await deployAndCheck('v2')
         router.navigate()
+        await settle()
         stop()
 
         const reloadedRouter = fakeRouter()
         watch({ router: reloadedRouter })
         await vi.advanceTimersByTimeAsync(INTERVAL)
         reloadedRouter.navigate()
+        await settle()
 
         expect(reload).toHaveBeenCalledOnce()
     })
 
-    it('leaves a chunk error to the app when this tab already reloaded for it', () => {
+    it('leaves a chunk error to the app when this tab already reloaded for it', async () => {
         watch()
         window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        await settle()
         stop()
 
         watch()
         const event = new Event('vite:preloadError', { cancelable: true })
         window.dispatchEvent(event)
+        await settle()
 
         expect(event.defaultPrevented).toBe(false)
         expect(reload).toHaveBeenCalledOnce()
@@ -243,12 +266,14 @@ describe('watchForNewVersion', () => {
     it('still reloads for a real deploy after a chunk-error reload brought back the same build', async () => {
         watch()
         window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        await settle()
         stop()
 
         const router = fakeRouter()
         watch({ router })
         await deployAndCheck('v2')
         router.navigate()
+        await settle()
 
         expect(reload).toHaveBeenCalledTimes(2)
     })
@@ -259,6 +284,7 @@ describe('watchForNewVersion', () => {
             watch({ router, version: running })
             await deployAndCheck(deployed)
             router.navigate()
+            await settle()
             stop()
         }
 
@@ -279,6 +305,7 @@ describe('watchForNewVersion', () => {
 
         await deployAndCheck('v2')
         router.navigate()
+        await settle()
 
         expect(reload).toHaveBeenCalledOnce()
     })
@@ -290,10 +317,12 @@ describe('watchForNewVersion', () => {
         deployedVersion = new Error('offline')
         await vi.advanceTimersByTimeAsync(INTERVAL)
         router.navigate()
+        await settle()
         expect(reload).not.toHaveBeenCalled()
 
         await deployAndCheck('v2')
         router.navigate()
+        await settle()
         expect(reload).toHaveBeenCalledOnce()
     })
 
@@ -306,6 +335,7 @@ describe('watchForNewVersion', () => {
         fetchMock.mockResolvedValue(new Response('{}', { status: 404 }))
         await vi.advanceTimersByTimeAsync(INTERVAL)
         router.navigate()
+        await settle()
 
         expect(reload).not.toHaveBeenCalled()
     })
@@ -316,6 +346,7 @@ describe('watchForNewVersion', () => {
 
         await deployAndCheck('v2')
         setVisibility('hidden')
+        await settle()
 
         expect(fetchMock).toHaveBeenCalled()
         expect(reload).not.toHaveBeenCalled()
@@ -344,7 +375,9 @@ describe('watchForNewVersion', () => {
         await deployAndCheck('v2')
         window.dispatchEvent(new Event('focus'))
         window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        await settle()
         setVisibility('hidden')
+        await settle()
 
         expect(fetchMock).not.toHaveBeenCalled()
         expect(reload).not.toHaveBeenCalled()
@@ -387,10 +420,108 @@ describe('watchForNewVersion', () => {
         window.dispatchEvent(new Event('focus'))
         setVisibility('visible')
         window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        await settle()
         setVisibility('hidden')
+        await settle()
 
         expect(fetchMock).not.toHaveBeenCalled()
         expect(reload).not.toHaveBeenCalled()
         expect(router.hookCount).toBe(0)
+    })
+
+    it('never reloads while the browser is offline, and leaves a chunk error to the app', async () => {
+        const router = fakeRouter()
+        watch({ router })
+        await deployAndCheck('v2')
+        goOffline()
+
+        router.navigate()
+        await settle()
+        setVisibility('hidden')
+        await settle()
+        const event = new Event('vite:preloadError', { cancelable: true })
+        window.dispatchEvent(event)
+        await settle()
+
+        expect(event.defaultPrevented).toBe(false)
+        expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('reloads only when the version file answers at that moment, and takes the next moment once it does', async () => {
+        const router = fakeRouter()
+        watch({ router })
+        await deployAndCheck('v2')
+
+        deployedVersion = new Error('site down')
+        router.navigate()
+        await settle()
+        setVisibility('hidden')
+        await settle()
+        expect(reload).not.toHaveBeenCalled()
+
+        deployedVersion = 'v2'
+        router.navigate()
+        await settle()
+        expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('does not reload for a chunk error while the site does not answer', async () => {
+        watch()
+        deployedVersion = new Error('site down')
+
+        window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+        await settle()
+
+        expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('drops a found version that was rolled back before the reload, and finds the next deploy', async () => {
+        const router = fakeRouter()
+        watch({ router })
+        await deployAndCheck('v2')
+
+        deployedVersion = 'v1'
+        router.navigate()
+        await settle()
+        expect(reload).not.toHaveBeenCalled()
+
+        await deployAndCheck('v3')
+        router.navigate()
+        await settle()
+        expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('safeMoment() reloads a page that never navigates once a new version is known and the site answers', async () => {
+        const watcher = watch()
+
+        expect(await watcher.safeMoment()).toBe(false)
+        await deployAndCheck('v2')
+        expect(await watcher.safeMoment()).toBe(true)
+
+        expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('safeMoment() holds while canReload says no, offline, or the site does not answer', async () => {
+        let busy = true
+        const watcher = watch({ canReload: () => !busy })
+        await deployAndCheck('v2')
+
+        expect(await watcher.safeMoment()).toBe(false)
+        busy = false
+        deployedVersion = new Error('site down')
+        expect(await watcher.safeMoment()).toBe(false)
+        deployedVersion = 'v2'
+        goOffline()
+        expect(await watcher.safeMoment()).toBe(false)
+
+        expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('a disabled watcher can still be stopped and its safe moment never reloads', async () => {
+        const watcher = watch({ disabled: true })
+
+        expect(await watcher.safeMoment()).toBe(false)
+        watcher.stop()
+        expect(reload).not.toHaveBeenCalled()
     })
 })

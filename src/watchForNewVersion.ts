@@ -32,32 +32,68 @@ export interface WatchForNewVersionOptions {
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000
 const RELOADS_KEY = 'spa-runtime-config:reloads'
 
-type Stop = () => void
+/** Stops the watcher when called. */
+export interface NewVersionWatch {
+    (): void
+    stop(): void
+    /**
+     * Tells the watcher that now is a safe moment to reload, for a page that never navigates and is never hidden,
+     * such as a kiosk screen between two items. Reloads only when a new version is known, `canReload()` passes and
+     * the version file answers; resolves to whether it reloaded.
+     */
+    safeMoment(): Promise<boolean>
+}
 
-export function watchForNewVersion(options: WatchForNewVersionOptions = {}): Stop {
+export function watchForNewVersion(options: WatchForNewVersionOptions = {}): NewVersionWatch {
     return startWatching(options, () => window.location.reload())
 }
 
-export function startWatching(options: WatchForNewVersionOptions, reload: () => void): Stop {
+export function startWatching(options: WatchForNewVersionOptions, reload: () => void): NewVersionWatch {
     const runningVersion = options.version ?? readBuildIdMeta()
     if (options.disabled || !runningVersion || isInstalledShell()) {
-        return () => {}
+        return asWatch(() => {}, async () => false)
     }
 
     const versionUrl = resolveVersionUrl(options.basePath ?? '/')
     let deployedVersion: string | undefined
     let chunkMissing = false
     let checking = false
+    let probing = false
     let stopped = false
     const inFlight = new AbortController()
 
-    const reloadIfSafe = (): boolean => {
+    const reloadId = (): string | undefined => {
         const target = deployedVersion ?? (chunkMissing ? '?' : undefined)
-        if (stopped || !target || options.canReload?.() === false) {
+        if (stopped || !target || isOffline() || options.canReload?.() === false) {
+            return undefined
+        }
+        const id = `${runningVersion}\u2192${target}`
+        return hasReloaded(id) ? undefined : id
+    }
+
+    // A reload while the site does not answer leaves the browser's error page, which an unattended screen never
+    // leaves. So the version file is fetched once more right before, and the page reloads only when it answers.
+    const reloadIfReachable = async (): Promise<boolean> => {
+        if (probing || !reloadId()) {
             return false
         }
-        const reloadId = `${runningVersion}\u2192${target}`
-        if (!rememberReload(reloadId)) {
+        probing = true
+        try {
+            const answer = await fetchDeployedVersion(versionUrl, inFlight.signal)
+            if (!answer || stopped) {
+                return false
+            }
+            if (answer !== runningVersion) {
+                deployedVersion = answer
+            } else if (!chunkMissing) {
+                deployedVersion = undefined
+                return false
+            }
+        } finally {
+            probing = false
+        }
+        const id = reloadId()
+        if (!id || !rememberReload(id)) {
             return false
         }
         reload()
@@ -74,7 +110,7 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
             if (deployed && deployed !== runningVersion) {
                 deployedVersion = deployed
                 if (document.visibilityState === 'hidden') {
-                    reloadIfSafe()
+                    void reloadIfReachable()
                 }
             }
         } finally {
@@ -84,7 +120,7 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
 
     const onVisibilityChange = () => {
         if (document.visibilityState === 'hidden') {
-            reloadIfSafe()
+            void reloadIfReachable()
         } else {
             void check()
         }
@@ -92,16 +128,17 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
     const onFocus = () => void check()
     // A lazy chunk of this build is gone from the server, so the click that needed it cannot finish:
     // reload now rather than wait for a navigation that would fail the same way. When the reload cannot
-    // happen, the error is left to the app's own handling.
+    // happen (offline, canReload says no, already reloaded for it), the error is left to the app's own handling.
     const onPreloadError = (event: Event) => {
         chunkMissing = true
-        if (reloadIfSafe()) {
+        if (reloadId()) {
             event.preventDefault()
+            void reloadIfReachable()
         }
     }
     const onNavigation: AfterNavigationHook = (to, from, failure) => {
         if (!failure && to.path !== from.path) {
-            reloadIfSafe()
+            void reloadIfReachable()
         }
     }
 
@@ -111,7 +148,7 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
     const timer = setInterval(() => void check(), options.interval ?? DEFAULT_INTERVAL_MS)
     const removeNavigationHook = options.router?.afterEach(onNavigation)
 
-    return () => {
+    const stop = () => {
         stopped = true
         inFlight.abort()
         window.removeEventListener('focus', onFocus)
@@ -122,6 +159,15 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
             removeNavigationHook()
         }
     }
+    return asWatch(stop, reloadIfReachable)
+}
+
+function asWatch(stop: () => void, safeMoment: () => Promise<boolean>): NewVersionWatch {
+    return Object.assign(() => stop(), { stop, safeMoment })
+}
+
+function isOffline(): boolean {
+    return typeof navigator !== 'undefined' && navigator.onLine === false
 }
 
 function resolveVersionUrl(basePath: string): string {
@@ -152,6 +198,10 @@ function readBuildIdMeta(): string | undefined {
 // versions may alternate behind a load balancer. A tab reloads for each from→to pair once per session, so
 // neither loops, while a reload for a different pair (a real deploy after an offline chunk error) still runs.
 // Storage that cannot be used (blocked, private mode) leaves the tab without the guard.
+function hasReloaded(reloadId: string): boolean {
+    return readReloads().includes(reloadId)
+}
+
 function rememberReload(reloadId: string): boolean {
     try {
         const done = readReloads()

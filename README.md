@@ -72,9 +72,9 @@ Fetches `<basePath>version.json` when the window gains focus, when the page beco
 - the next route change to another path (`router.afterEach`; a failed, aborted or duplicated navigation and a change of only the query or hash do not count), or
 - the page being hidden (another tab, the app in the background, the screen off).
 
-`canReload()` is asked at each of those moments; while it returns `false` the reload waits for the next one.
+`canReload()` is asked at each of those moments; while it returns `false` the reload waits for the next one. At each moment the watcher also fetches `version.json` once more and reloads only when it answers, so a reload never lands on the browser's error page while the site is down or the device is offline (`navigator.onLine` false). A version that was rolled back before the reload is dropped.
 
-A `vite:preloadError` (a lazy chunk of the running build is gone from the server) counts as a new version found. It is the one case that reloads at once, without waiting for a route change: the click that needed the chunk cannot finish, and the next navigation would fail the same way. `canReload()` and the loop guard still apply. Only when it reloads does it prevent the error's default; otherwise Vite throws as usual, so the app's own error handling runs.
+A `vite:preloadError` (a lazy chunk of the running build is gone from the server) counts as a new version found. It is the one case that reloads at once, without waiting for a route change: the click that needed the chunk cannot finish, and the next navigation would fail the same way. `canReload()`, the offline check, the reachability check and the loop guard still apply. Offline, while `canReload()` says no, or after this tab already reloaded for it, the error keeps its default, so Vite throws as usual and the app's own error handling runs.
 
 | Option | Default | |
 |---|---|---|
@@ -85,11 +85,19 @@ A `vite:preloadError` (a lazy chunk of the running build is gone from the server
 | `interval` | 5 minutes | Milliseconds between checks while the page is open. |
 | `version` | the `app-build-id` meta tag | The running build id. |
 
-It returns `stop()`, which removes every listener, the interval and the router hook, and aborts a check in flight.
+It returns a function that stops the watcher (also as `.stop()`): it removes every listener, the interval and the router hook, and aborts a check in flight.
+
+A page that never navigates and is never hidden, such as a kiosk screen or a pairing page, has no safe moment of its own. It calls `.safeMoment()` at a moment it chooses, for example between two items on screen. That reloads only when a new version is known, `canReload()` passes, the device is online and `version.json` answers, and resolves to whether it reloaded:
+
+```ts
+const watcher = watchForNewVersion({ canReload: () => !playing.value })
+onItemEnded(() => void watcher.safeMoment())
+```
 
 ### What it never does
 
-- **Never reloads mid-edit.** Only at a route change or when the page is hidden, and never while `canReload()` returns `false`.
+- **Never reloads mid-edit.** Only at a route change, when the page is hidden or at a `safeMoment()`, and never while `canReload()` returns `false`.
+- **Never reloads into an error page.** Not while the device is offline, and only after `version.json` answered right before.
 - **Never runs in an installed shell.** Capacitor (`Capacitor.isNativePlatform()`) and Tauri (`__TAURI_INTERNALS__` / `__TAURI__`) bundle their assets, so there is nothing to reload into.
 - **Never runs in dev or prototype mode.** The plugin marks only pages built outside prototype mode and writes `version.json` only for them, so under `vite` and in a `--mode prototype` serve or build the watcher finds no build id and stays idle.
 - **Never loops.** A tab reloads from one build toward another once per session. If the page that comes back still runs the old build (a cache, a rollout in progress), or two versions alternate behind a load balancer, it stops after one round; a reload toward a different version, such as a real deploy after a chunk-error reload while offline, still happens. Where `sessionStorage` is blocked there is no guard.
