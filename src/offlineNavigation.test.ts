@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { startRetrying, type OfflineNavigationOptions } from './offlineNavigation'
+import { startWatching } from './watchForNewVersion'
 
 const screen = { template: '<div />' }
 
@@ -15,18 +16,24 @@ let router: Router
 let sayOffline: Mock<() => void>
 let opened: Mock<() => void>
 let failed: Mock<() => void>
-let load: Mock<(href: string, replace: boolean) => void>
+let page: { href: string; assign: Mock<(href: string | URL) => void>; replace: Mock<(href: string | URL) => void>; reload: Mock<() => void> }
+let loadCosts: (() => Promise<unknown>) | undefined
 let stop: () => void
 
 const versionFile = async () => new Response(JSON.stringify({ version: 'v1' }), { status: 200 })
 const siteDown = async (): Promise<Response> => {
     throw new TypeError('Failed to fetch')
 }
+function preloadError(): Error {
+    const error = new TypeError(chunkError)
+    window.dispatchEvent(Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload: error }))
+    return error
+}
 const settle = () => vi.advanceTimersByTimeAsync(0)
 const tap = (path: string) => router.push(path).catch(() => undefined)
 
 function start(options: Partial<OfflineNavigationOptions> = {}) {
-    stop = startRetrying(router, { sayOffline, opened, failed, canReload: () => reloadAllowed, ...options }, load)
+    stop = startRetrying(router, { sayOffline, opened, failed, canReload: () => reloadAllowed, ...options }, page)
 }
 
 async function comeOnline(chunk: { reachable: boolean } = { reachable: false }) {
@@ -43,6 +50,7 @@ beforeEach(async () => {
     chunkError = 'Failed to fetch dynamically imported module: https://app.test/assets/CostsView-a1b2.js'
     reloadAllowed = true
     refuseCosts = false
+    loadCosts = undefined
     answer = versionFile
     fetchMock = vi.fn<typeof fetch>(() => answer())
     vi.stubGlobal('fetch', fetchMock)
@@ -53,7 +61,7 @@ beforeEach(async () => {
         routes: [
             { path: '/', component: screen },
             { path: '/cached', component: screen },
-            { path: '/costs', component: () => (chunkReachable ? Promise.resolve(screen) : Promise.reject(new TypeError(chunkError))) },
+            { path: '/costs', name: 'costs', component: () => loadCosts?.() ?? (chunkReachable ? Promise.resolve(screen) : Promise.reject(preloadError())) },
             { path: '/old-costs', redirect: '/costs' },
             { path: '/broken', component: () => Promise.reject(new Error('Cannot read properties of undefined')) },
         ],
@@ -63,7 +71,7 @@ beforeEach(async () => {
     sayOffline = vi.fn()
     opened = vi.fn()
     failed = vi.fn()
-    load = vi.fn()
+    page = { href: 'http://localhost:3000/', assign: vi.fn(), replace: vi.fn(), reload: vi.fn() }
     start()
 })
 
@@ -94,7 +102,9 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(load).toHaveBeenCalledExactlyOnceWith('/costs?trip=7', false)
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs?trip=7')
+        expect(page.replace).not.toHaveBeenCalled()
+        expect(page.reload).not.toHaveBeenCalled()
     })
 
     it('asks for version.json under the base path', async () => {
@@ -116,7 +126,8 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(load).toHaveBeenCalledExactlyOnceWith('/costs', true)
+        expect(page.replace).toHaveBeenCalledExactlyOnceWith('/costs')
+        expect(page.assign).not.toHaveBeenCalled()
     })
 
     it('adds an entry for a push after an earlier replace of the same screen', async () => {
@@ -125,7 +136,7 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(load).toHaveBeenCalledExactlyOnceWith('/costs', false)
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
     })
 
     it('opens the screen in place rather than load over what is still on screen', async () => {
@@ -138,7 +149,7 @@ describe('retryOfflineNavigation', () => {
         expect(router.currentRoute.value.fullPath).toBe('/costs')
         expect(opened).toHaveBeenCalledOnce()
         expect(failed).not.toHaveBeenCalled()
-        expect(load).not.toHaveBeenCalled()
+        expect(page.assign).not.toHaveBeenCalled()
         router.back()
         await settle()
         expect(router.currentRoute.value.fullPath).toBe('/')
@@ -154,11 +165,11 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
         expect(sayOffline).toHaveBeenCalledTimes(2)
-        expect(load).not.toHaveBeenCalled()
+        expect(page.assign).not.toHaveBeenCalled()
 
         answer = versionFile
         await vi.advanceTimersByTimeAsync(5_000)
-        expect(load).toHaveBeenCalledOnce()
+        expect(page.assign).toHaveBeenCalledOnce()
         expect(sayOffline).toHaveBeenCalledTimes(2)
     })
 
@@ -184,7 +195,7 @@ describe('retryOfflineNavigation', () => {
         await comeOnline({ reachable: true })
 
         expect(router.currentRoute.value.fullPath).toBe('/')
-        expect(load).not.toHaveBeenCalled()
+        expect(page.assign).not.toHaveBeenCalled()
         expect(opened).not.toHaveBeenCalled()
     })
 
@@ -198,7 +209,7 @@ describe('retryOfflineNavigation', () => {
         respond(await versionFile())
         await settle()
 
-        expect(load).not.toHaveBeenCalled()
+        expect(page.assign).not.toHaveBeenCalled()
         expect(router.currentRoute.value.fullPath).toBe('/cached')
     })
 
@@ -238,6 +249,172 @@ describe('retryOfflineNavigation', () => {
 
         expect(sayOffline).not.toHaveBeenCalled()
         expect(console.error).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+        ['while the site is being asked', () => new Promise<Response>(() => {})],
+        ['between two tries', siteDown],
+    ])('still opens the screen after a second tap on it %s', async (_moment, reply) => {
+        answer = reply
+        await tap('/costs')
+        await comeOnline()
+        expect(page.assign).not.toHaveBeenCalled()
+
+        answer = versionFile
+        await tap('/costs')
+        await settle()
+
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+    })
+
+    it('ignores a screen the person already left when its code fails late', async () => {
+        let fail: (error: Error) => void = () => {}
+        loadCosts = () => new Promise((_resolve, reject) => (fail = reject))
+        const left = tap('/costs')
+        await settle()
+        await router.push('/cached')
+        fail(preloadError())
+        await left
+
+        await comeOnline()
+
+        expect(sayOffline).not.toHaveBeenCalled()
+        expect(page.assign).not.toHaveBeenCalled()
+    })
+
+    it('opens a screen tapped offline whose code fails only after the connection is back', async () => {
+        let fail: (error: Error) => void = () => {}
+        loadCosts = () => new Promise((_resolve, reject) => (fail = reject))
+        const tapped = tap('/costs')
+        await comeOnline()
+
+        fail(preloadError())
+        await tapped
+        await settle()
+
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+    })
+
+    it('opens a screen whose code failed because the connection dropped and came back', async () => {
+        online = true
+        let fail: (error: Error) => void = () => {}
+        loadCosts = () => new Promise((_resolve, reject) => (fail = reject))
+        const tapped = tap('/costs')
+        await settle()
+        window.dispatchEvent(new Event('offline'))
+        window.dispatchEvent(new Event('online'))
+
+        fail(preloadError())
+        await tapped
+        await settle()
+
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+    })
+
+    it('opens a screen that failed on back', async () => {
+        chunkReachable = true
+        await router.push('/costs')
+        await router.push('/cached')
+        router.removeRoute('costs')
+        router.addRoute({ path: '/costs', component: () => Promise.reject(preloadError()) })
+        router.back()
+        await settle()
+        expect(sayOffline).toHaveBeenCalledOnce()
+
+        await comeOnline()
+
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+    })
+
+    it('says nothing of a retry in place that the person left', async () => {
+        reloadAllowed = false
+        await tap('/costs')
+        loadCosts = () => new Promise(() => {})
+        await comeOnline()
+
+        await router.push('/cached')
+        await settle()
+
+        expect(opened).not.toHaveBeenCalled()
+        expect(failed).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['#/costs', 'http://localhost:3000/#/'],
+        ['/costs#total', 'http://localhost:3000/costs#total'],
+    ])('reloads the page when going to %s from %s would only move the hash', async (href, current) => {
+        page.href = current
+        const resolve = router.resolve.bind(router)
+        vi.spyOn(router, 'resolve').mockImplementation((to) => ({ ...resolve(to as string), href }))
+        await tap('/costs')
+
+        await comeOnline()
+
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith(href)
+        expect(page.reload).toHaveBeenCalledOnce()
+        expect(page.assign.mock.invocationCallOrder[0]).toBeLessThan(page.reload.mock.invocationCallOrder[0]!)
+    })
+
+    describe('beside the version watcher', () => {
+        let reload: Mock<() => void>
+        let stopWatching: () => void
+
+        beforeEach(() => {
+            reload = vi.fn()
+            stopWatching = startWatching({ router, version: 'v1' }, reload)
+        })
+        afterEach(() => stopWatching())
+
+        it('only the retry acts when the screen fails again online', async () => {
+            await tap('/costs')
+            online = true
+
+            await tap('/costs')
+            await settle()
+
+            expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+            expect(reload).not.toHaveBeenCalled()
+        })
+
+        it('no reload follows a failed retry in place, and the next tap loads the screen once that is allowed', async () => {
+            reloadAllowed = false
+            await tap('/costs')
+            await comeOnline()
+            expect(failed).toHaveBeenCalledOnce()
+
+            reloadAllowed = true
+            await router.push('/cached')
+            await settle()
+            expect(reload).not.toHaveBeenCalled()
+
+            await tap('/costs')
+            await settle()
+            expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+            expect(reload).not.toHaveBeenCalled()
+        })
+
+        it('the watcher still reloads for a chunk that is gone from the server', async () => {
+            online = true
+
+            await tap('/costs')
+            await settle()
+
+            expect(reload).toHaveBeenCalledOnce()
+            expect(page.assign).not.toHaveBeenCalled()
+        })
+    })
+
+    it('stop() drops a check under way', async () => {
+        let respond: (response: Response) => void = () => {}
+        answer = () => new Promise((resolve) => (respond = resolve))
+        await tap('/costs')
+        await comeOnline()
+
+        stop()
+        respond(await versionFile())
+        await settle()
+
+        expect(page.assign).not.toHaveBeenCalled()
     })
 
     it('stop() ends a waiting retry and restores the router', async () => {

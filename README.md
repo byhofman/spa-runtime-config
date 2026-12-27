@@ -4,6 +4,7 @@ Runtime pieces every byhofman Vite frontend shares, so no app keeps its own copy
 
 - **Runtime configuration** — values fetched from static JSON files at runtime, so they change per environment without a rebuild.
 - **Reload on a new deploy** — a static web frontend notices a new version on the server and reloads itself at a safe moment.
+- **Offline taps** — a screen whose code never reached the device says so, and opens once the site answers again.
 
 ## Installation
 
@@ -94,6 +95,15 @@ const watcher = watchForNewVersion({ canReload: () => !playing.value })
 onItemEnded(() => void watcher.safeMoment())
 ```
 
+### What the watcher never does
+
+- **Never reloads mid-edit.** Only at a route change, when the page is hidden or at a `safeMoment()`, and never while `canReload()` returns `false`.
+- **Never reloads into an error page.** Not while the device is offline, and only after `version.json` answered right before.
+- **Never runs in an installed shell.** Capacitor (`Capacitor.isNativePlatform()`) and Tauri (`__TAURI_INTERNALS__` / `__TAURI__`) bundle their assets, so there is nothing to reload into.
+- **Never runs in dev or prototype mode.** The plugin marks only pages built outside prototype mode and writes `version.json` only for them, so under `vite` and in a `--mode prototype` serve or build the watcher finds no build id and stays idle.
+- **Never loops.** A tab reloads from one build toward another once per session. If the page that comes back still runs the old build (a cache, a rollout in progress), or two versions alternate behind a load balancer, it stops after one round; a reload toward a different version, such as a real deploy after a chunk-error reload, still happens. Where `sessionStorage` is blocked there is no guard.
+- **Never surfaces a failed check.** A fetch that fails or returns something other than a version file is ignored and retried at the next trigger.
+
 ### Offline taps: `retryOfflineNavigation(router, options)`
 
 A lazy screen whose code never reached the device cannot open offline, so the tap would do nothing. This tells the person, and opens that screen once the site answers again, unless they started another navigation meanwhile:
@@ -115,21 +125,14 @@ The site answers when `version.json` does, so the app needs the `versionFile()` 
 | Option | Default | |
 |---|---|---|
 | `sayOffline` | required | The tapped screen cannot open now. Called again when the connection came back but the site does not answer yet. |
-| `canReload` | always `true` | Pass the watcher's predicate. While it returns `true` the screen opens with a full page load, because Chromium keeps a failed module fetch. While it returns `false` the navigation is repeated in place. |
+| `canReload` | always `true` | Pass the watcher's predicate. While it returns `true` the screen opens with a full page load, because Chromium keeps a failed module fetch. While it returns `false` the navigation is repeated in place; where that fails, tapping the screen again once `canReload()` says yes loads it in full. |
 | `opened` | — | The screen opened in place. |
 | `failed` | — | The screen did not open in place. |
 | `basePath` | `'/'` | As for the watcher. |
 
+A screen that failed offline and fails again online is handled here too, so the watcher does not reload the page the person is still on.
+
 It needs vue-router 4 and wraps `push` and `replace`, because the router does not say whether a failed navigation was meant to replace the entry. vue-router stops logging navigation errors once an error handler is registered, so every other navigation error is written to the console here. It returns a function that stops it and restores the router.
-
-### What it never does
-
-- **Never reloads mid-edit.** Only at a route change, when the page is hidden or at a `safeMoment()`, and never while `canReload()` returns `false`.
-- **Never reloads into an error page.** Not while the device is offline, and only after `version.json` answered right before.
-- **Never runs in an installed shell.** Capacitor (`Capacitor.isNativePlatform()`) and Tauri (`__TAURI_INTERNALS__` / `__TAURI__`) bundle their assets, so there is nothing to reload into.
-- **Never runs in dev or prototype mode.** The plugin marks only pages built outside prototype mode and writes `version.json` only for them, so under `vite` and in a `--mode prototype` serve or build the watcher finds no build id and stays idle.
-- **Never loops.** A tab reloads from one build toward another once per session. If the page that comes back still runs the old build (a cache, a rollout in progress), or two versions alternate behind a load balancer, it stops after one round; a reload toward a different version, such as a real deploy after a chunk-error reload, still happens. Where `sessionStorage` is blocked there is no guard.
-- **Never surfaces a failed check.** A fetch that fails or returns something other than a version file is ignored and retried at the next trigger.
 
 ## Runtime configuration
 

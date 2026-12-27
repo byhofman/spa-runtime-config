@@ -1,4 +1,5 @@
 import { BUILD_ID_META_NAME } from './buildIdMeta'
+import { retriedFailures } from './chunkFailures'
 import { fetchDeployedVersion, isOffline, PROBE_TIMEOUT_MS, resolveVersionUrl } from './deployedVersion'
 
 export interface RouteLocation {
@@ -141,12 +142,19 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
     // prevented: a prevented one makes the import resolve to nothing, which the app cannot tell from a bug, while
     // a thrown one reaches the app's own error handling for the moment until the reload, or for good when none comes.
     // Offline, the failure says nothing about the server.
-    const onPreloadError = () => {
+    const onPreloadError = (event: Event) => {
         if (isOffline()) {
             return
         }
-        chunkMissing = true
-        void reloadIfReachable()
+        const error = (event as Event & { payload?: Error }).payload
+        // The router's error handler, where a retry claims the failure, runs after this event.
+        setTimeout(() => {
+            if (error && retriedFailures.has(error)) {
+                return
+            }
+            chunkMissing = true
+            void reloadIfReachable()
+        })
     }
     const onNavigation: AfterNavigationHook = (to, from, failure) => {
         if (!failure && to.path !== from.path) {
