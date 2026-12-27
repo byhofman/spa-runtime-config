@@ -74,7 +74,7 @@ Fetches `<basePath>version.json` when the window gains focus, when the page beco
 
 `canReload()` is asked at each of those moments; while it returns `false` the reload waits for the next one. At each moment the watcher also fetches `version.json` once more and reloads only when it answers within 5 seconds (and, for a hidden page, while the page is still hidden), so a reload never lands on the browser's error page while the site is down or the device is offline (`navigator.onLine` false). A version that was rolled back before the reload is dropped.
 
-A `vite:preloadError` (a lazy chunk of the running build is gone from the server) counts as a new version found. It is the one case that reloads without waiting for a route change, as soon as `version.json` answers: the click that needed the chunk cannot finish, and the next navigation would fail the same way. `canReload()`, the offline check and the loop guard still apply. The error is never prevented, so Vite throws as usual and the app's own error handling runs: for the moment until the reload, or for good when none comes (offline, the site down, `canReload()` says no, or this tab already reloaded for it).
+A `vite:preloadError` (a lazy chunk of the running build is gone from the server) counts as a new version found. It is the one case that reloads without waiting for a route change, as soon as `version.json` answers: the click that needed the chunk cannot finish, and the next navigation would fail the same way. `canReload()` and the loop guard still apply. A chunk that fails while the device is offline does not count. The error is never prevented, so Vite throws as usual and the app's own error handling runs: for the moment until the reload, or for good when none comes (the site down, `canReload()` says no, or this tab already reloaded for it).
 
 | Option | Default | |
 |---|---|---|
@@ -94,13 +94,41 @@ const watcher = watchForNewVersion({ canReload: () => !playing.value })
 onItemEnded(() => void watcher.safeMoment())
 ```
 
+### Offline taps: `retryOfflineNavigation(router, options)`
+
+A lazy screen whose code never reached the device cannot open offline, so the tap would do nothing. This tells the person, and opens that screen once the site answers again, unless they started another navigation meanwhile:
+
+```ts
+import { retryOfflineNavigation } from '@byhofman/spa-runtime-config'
+
+retryOfflineNavigation(router, {
+  sayOffline: () => toast.show(t('offline.screen')),
+  opened: () => toast.clear(),
+  failed: () => toast.show(t('offline.failed')),
+  canReload: () => !editor.hasUnsavedChanges,
+  basePath: import.meta.env.BASE_URL,
+})
+```
+
+The site answers when `version.json` does, so the app needs the `versionFile()` plugin. The first try comes with the browser's `online` event; after a failed one it tries again after 5 seconds, then twice as long each time up to 60.
+
+| Option | Default | |
+|---|---|---|
+| `sayOffline` | required | The tapped screen cannot open now. Called again when the connection came back but the site does not answer yet. |
+| `canReload` | always `true` | Pass the watcher's predicate. While it returns `true` the screen opens with a full page load, because Chromium keeps a failed module fetch. While it returns `false` the navigation is repeated in place. |
+| `opened` | — | The screen opened in place. |
+| `failed` | — | The screen did not open in place. |
+| `basePath` | `'/'` | As for the watcher. |
+
+It needs vue-router 4 and wraps `push` and `replace`, because the router does not say whether a failed navigation was meant to replace the entry. vue-router stops logging navigation errors once an error handler is registered, so every other navigation error is written to the console here. It returns a function that stops it and restores the router.
+
 ### What it never does
 
 - **Never reloads mid-edit.** Only at a route change, when the page is hidden or at a `safeMoment()`, and never while `canReload()` returns `false`.
 - **Never reloads into an error page.** Not while the device is offline, and only after `version.json` answered right before.
 - **Never runs in an installed shell.** Capacitor (`Capacitor.isNativePlatform()`) and Tauri (`__TAURI_INTERNALS__` / `__TAURI__`) bundle their assets, so there is nothing to reload into.
 - **Never runs in dev or prototype mode.** The plugin marks only pages built outside prototype mode and writes `version.json` only for them, so under `vite` and in a `--mode prototype` serve or build the watcher finds no build id and stays idle.
-- **Never loops.** A tab reloads from one build toward another once per session. If the page that comes back still runs the old build (a cache, a rollout in progress), or two versions alternate behind a load balancer, it stops after one round; a reload toward a different version, such as a real deploy after a chunk-error reload while offline, still happens. Where `sessionStorage` is blocked there is no guard.
+- **Never loops.** A tab reloads from one build toward another once per session. If the page that comes back still runs the old build (a cache, a rollout in progress), or two versions alternate behind a load balancer, it stops after one round; a reload toward a different version, such as a real deploy after a chunk-error reload, still happens. Where `sessionStorage` is blocked there is no guard.
 - **Never surfaces a failed check.** A fetch that fails or returns something other than a version file is ignored and retried at the next trigger.
 
 ## Runtime configuration

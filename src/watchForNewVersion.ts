@@ -1,4 +1,5 @@
-import { BUILD_ID_META_NAME, VERSION_FILE_NAME } from './buildIdMeta'
+import { BUILD_ID_META_NAME } from './buildIdMeta'
+import { fetchDeployedVersion, isOffline, PROBE_TIMEOUT_MS, resolveVersionUrl } from './deployedVersion'
 
 export interface RouteLocation {
     path: string
@@ -31,7 +32,6 @@ export interface WatchForNewVersionOptions {
 
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000
 const RELOADS_KEY = 'spa-runtime-config:reloads'
-const PROBE_TIMEOUT_MS = 5000
 
 /** Stops the watcher when called. */
 export interface NewVersionWatch {
@@ -140,7 +140,11 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
     // the site answers rather than wait for a navigation that would fail the same way. The error itself is never
     // prevented: a prevented one makes the import resolve to nothing, which the app cannot tell from a bug, while
     // a thrown one reaches the app's own error handling for the moment until the reload, or for good when none comes.
+    // Offline, the failure says nothing about the server.
     const onPreloadError = () => {
+        if (isOffline()) {
+            return
+        }
         chunkMissing = true
         void reloadIfReachable()
     }
@@ -172,42 +176,6 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
 
 function asWatch(stop: () => void, safeMoment: () => Promise<boolean>): NewVersionWatch {
     return Object.assign(() => stop(), { stop, safeMoment })
-}
-
-function isOffline(): boolean {
-    return typeof navigator !== 'undefined' && navigator.onLine === false
-}
-
-function resolveVersionUrl(basePath: string): string {
-    const base = new URL(basePath, document.baseURI)
-    base.pathname = base.pathname.replace(/\/*$/, '/')
-    return new URL(VERSION_FILE_NAME, base).href
-}
-
-// A hung connection (a captive portal, flaky Wi-Fi) would otherwise hold a reload back for minutes and then fire it
-// at no safe moment at all.
-async function fetchDeployedVersion(url: string, stop: AbortSignal, timeoutMs?: number): Promise<string | undefined> {
-    const attempt = new AbortController()
-    const abort = () => attempt.abort()
-    stop.addEventListener('abort', abort)
-    const timer = timeoutMs === undefined ? undefined : setTimeout(abort, timeoutMs)
-    if (stop.aborted) {
-        abort()
-    }
-    try {
-        const response = await fetch(url, { cache: 'no-store', signal: attempt.signal })
-        if (!response.ok) {
-            return undefined
-        }
-        const body: unknown = await response.json()
-        const version = (body as { version?: unknown } | null)?.version
-        return typeof version === 'string' && version !== '' ? version : undefined
-    } catch {
-        return undefined
-    } finally {
-        clearTimeout(timer)
-        stop.removeEventListener('abort', abort)
-    }
 }
 
 function isHidden(): boolean {
