@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,8 +23,8 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true })
 })
 
-async function buildApp(mode?: string) {
-    await build({ root, mode, logLevel: 'silent', configFile: false, plugins: [versionFile({ version: 'v9.9.9' })] })
+async function buildApp(mode?: string, version: string | undefined = 'v9.9.9') {
+    await build({ root, mode, logLevel: 'silent', configFile: false, plugins: [versionFile({ version })] })
     return join(root, 'dist')
 }
 
@@ -40,6 +41,33 @@ describe('versionFile', () => {
 
         expect(existsSync(join(dist, 'version.json'))).toBe(false)
         expect(await readFile(join(dist, 'index.html'), 'utf8')).not.toContain('app-build-id')
+    })
+
+    describe('without a version, tag or CI commit', () => {
+        beforeEach(() => {
+            vi.stubEnv('GITHUB_REF_TYPE', undefined)
+            vi.stubEnv('GITHUB_SHA', undefined)
+        })
+        afterEach(() => {
+            vi.unstubAllEnvs()
+        })
+
+        async function builtVersion(): Promise<string> {
+            const dist = await buildApp(undefined, '')
+            return JSON.parse(await readFile(join(dist, 'version.json'), 'utf8')).version
+        }
+
+        it('uses the commit it is built from', async () => {
+            const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+
+            expect(await builtVersion()).toBe(commit)
+        })
+
+        it('uses the build time outside a git repository', async () => {
+            vi.stubEnv('GIT_DIR', join(root, 'no-repository'))
+
+            expect(await builtVersion()).toMatch(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/)
+        })
     })
 
     it('does not mark index.html on the dev server', async () => {

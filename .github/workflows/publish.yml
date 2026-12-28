@@ -1,4 +1,4 @@
-# Copied from byhofman/pipeline-templates v4.6.3, .github/workflows/release-npm-package.yml; the test step is left out (tests run locally, never in CI)
+# Copied from byhofman/pipeline-templates v4.6.3, .github/workflows/release-npm-package.yml; the test step is left out (tests run locally, never in CI), and a run that failed after its publish can be rerun
 name: Release npm package
 
 on:
@@ -69,7 +69,14 @@ jobs:
             args+=(--tag next)
             echo "Prerelease: publishing under the 'next' dist-tag."
           fi
-          yarn npm publish "${args[@]}"
+          # --tolerate-republish skips a version that is there, whatever is in it, so a moved tag is refused here.
+          published=$(yarn npm info "$(jq -r .name package.json)@${VERSION}" --fields version,gitHead --json || true)
+          if jq -e --arg version "${VERSION}" --arg commit "$(git rev-parse HEAD)" \
+            '.version == $version and .gitHead != $commit' <<<"${published}" >/dev/null 2>&1; then
+            echo "::error::${VERSION} is already published from another commit. Release a new version instead."
+            exit 1
+          fi
+          yarn npm publish --tolerate-republish "${args[@]}"
 
       - name: Upsert GitHub release
         uses: ./.github/actions/upsert-release
