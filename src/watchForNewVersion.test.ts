@@ -447,6 +447,21 @@ describe('watchForNewVersion', () => {
         expect(reload).not.toHaveBeenCalled()
     })
 
+    it('does not reload the same build for a chunk that failed to load offline', async () => {
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+        const router = fakeRouter()
+        watch({ router })
+        window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+
+        online.mockReturnValue(true)
+        router.navigate()
+        await settle()
+        setVisibility('hidden')
+        await settle()
+
+        expect(reload).not.toHaveBeenCalled()
+    })
+
     it('reloads only when the version file answers at that moment, and takes the next moment once it does', async () => {
         const router = fakeRouter()
         watch({ router })
