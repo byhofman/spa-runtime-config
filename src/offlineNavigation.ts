@@ -89,7 +89,7 @@ export function startRetrying(
     const { push, replace } = router
     const markReplace = (navigation: Promise<unknown>) =>
         navigation.catch((error: unknown) => {
-            if (waiting?.error === error) {
+            if (waiting && waiting.error === error) {
                 waiting.replace = true
             }
             throw error

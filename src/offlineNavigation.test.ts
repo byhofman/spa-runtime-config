@@ -286,6 +286,7 @@ describe('retryOfflineNavigation', () => {
         let fail: (error: Error) => void = () => {}
         loadCosts = () => new Promise((_resolve, reject) => (fail = reject))
         const tapped = tap('/costs')
+        await settle()
         await comeOnline()
 
         fail(preloadError())
