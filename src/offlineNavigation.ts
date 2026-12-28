@@ -218,13 +218,12 @@ export function startRetrying(
 function load(page: PageLocation, path: string, replace: boolean): void {
     const current = new URL(page.href)
     // The browser reads a path that starts with `//` or `/\` as another host; the router never leaves this one.
-    const href = path.startsWith('/') ? current.origin + path : path
-    const target = new URL(href, page.href)
+    const target = new URL(path.startsWith('/') ? `${current.protocol}//${current.host}${path}` : path, current)
     const onlyMovesHash = target.hash !== '' && target.href.split('#')[0] === current.href.split('#')[0]
     if (replace) {
-        page.replace(href)
+        page.replace(target.href)
     } else {
-        page.assign(href)
+        page.assign(target.href)
     }
     if (onlyMovesHash) {
         page.reload()

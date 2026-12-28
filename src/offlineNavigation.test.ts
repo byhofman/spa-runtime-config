@@ -114,8 +114,16 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(page.assign).toHaveBeenCalledOnce()
-        expect(new URL(page.assign.mock.calls[0]![0], page.href).origin).toBe('http://localhost:3000')
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000//evil.example/x')
+    })
+
+    it('keeps the address of an app shell that has its own scheme', async () => {
+        page.href = 'app://localhost/'
+        await tap('/costs')
+
+        await comeOnline()
+
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('app://localhost/costs')
     })
 
     it('asks for version.json under the base path', async () => {
@@ -362,8 +370,7 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(page.assign).toHaveBeenCalledOnce()
-        expect(new URL(page.assign.mock.calls[0]![0], current).href).toBe(new URL(href, current).href)
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith(new URL(href, current).href)
         expect(page.reload).toHaveBeenCalledOnce()
         expect(page.assign.mock.invocationCallOrder[0]).toBeLessThan(page.reload.mock.invocationCallOrder[0]!)
     })
