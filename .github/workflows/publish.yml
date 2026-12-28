@@ -69,7 +69,7 @@ jobs:
             args+=(--tag next)
             echo "Prerelease: publishing under the 'next' dist-tag."
           fi
-          yarn npm publish "${args[@]}"
+          yarn npm publish --tolerate-republish "${args[@]}"
 
       - name: Upsert GitHub release
         uses: ./.github/actions/upsert-release

@@ -360,6 +360,24 @@ describe('retryOfflineNavigation', () => {
     })
 
     it.each([
+        ['the person left', () => router.push('/cached')],
+        ['was stopped', async () => stop()],
+    ])('says nothing of a retry in place that %s before its code failed', async (_reason, end) => {
+        reloadAllowed = false
+        await tap('/costs')
+        let fail: (error: Error) => void = () => {}
+        loadCosts = () => new Promise((_resolve, reject) => (fail = reject))
+        await comeOnline()
+
+        await end()
+        fail(preloadError())
+        await settle()
+
+        expect(opened).not.toHaveBeenCalled()
+        expect(failed).not.toHaveBeenCalled()
+    })
+
+    it.each([
         ['#/costs', 'http://localhost:3000/#/'],
         ['/costs#total', 'http://localhost:3000/costs#total'],
     ])('reloads the page when going to %s from %s would only move the hash', async (href, current) => {
