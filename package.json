@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "packageManager": "yarn@4.5.3",
   "type": "module",
+  "sideEffects": false,
   "license": "MIT",
   "files": [
     "dist"
@@ -34,9 +35,6 @@
     "test:run": "vitest run",
     "coverage": "vitest run --coverage",
     "type-check": "tsc --noEmit"
-  },
-  "dependencies": {
-    "axios": "^1.21.1"
   },
   "peerDependencies": {
     "vite": ">=5"

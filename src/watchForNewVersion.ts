@@ -1,6 +1,6 @@
 import { BUILD_ID_META_NAME } from './buildIdMeta'
 import { retriedFailures } from './chunkFailures'
-import { fetchDeployedVersion, isOffline, PROBE_TIMEOUT_MS, resolveVersionUrl } from './deployedVersion'
+import { fetchDeployedVersion, isOffline, resolveVersionUrl } from './deployedVersion'
 
 export interface RouteLocation {
     path: string
@@ -91,7 +91,7 @@ export function startWatching(options: WatchForNewVersionOptions, reload: () => 
     }
 
     const probeAndReload = async (stillSafe: () => boolean): Promise<boolean> => {
-        const answer = await fetchDeployedVersion(versionUrl, inFlight.signal, PROBE_TIMEOUT_MS)
+        const answer = await fetchDeployedVersion(versionUrl, inFlight.signal)
         if (!answer || stopped) {
             return false
         }

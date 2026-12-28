@@ -135,10 +135,32 @@ describe('watchForNewVersion', () => {
         await deployAndCheck('v2')
 
         router.replaceQuery()
+        await settle()
         expect(reload).not.toHaveBeenCalled()
 
         router.navigate('/elsewhere')
         await settle()
+        expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('gives up on a regular check that hangs, so a later one still finds the new version', async () => {
+        const router = fakeRouter()
+        watch({ router })
+        fetchMock.mockImplementationOnce((_, init) => new Promise((_resolve, reject) => {
+            init!.signal!.addEventListener('abort', () => reject(new Error('aborted')))
+        }))
+
+        await vi.advanceTimersByTimeAsync(INTERVAL)
+        window.dispatchEvent(new Event('focus'))
+        expect(fetchMock).toHaveBeenCalledOnce()
+
+        await vi.advanceTimersByTimeAsync(5000)
+        deployedVersion = 'v2'
+        window.dispatchEvent(new Event('focus'))
+        await settle()
+        router.navigate()
+        await settle()
+
         expect(reload).toHaveBeenCalledOnce()
     })
 
