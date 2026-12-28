@@ -63,6 +63,7 @@ beforeEach(async () => {
             { path: '/cached', component: screen },
             { path: '/costs', name: 'costs', component: () => loadCosts?.() ?? (chunkReachable ? Promise.resolve(screen) : Promise.reject(preloadError())) },
             { path: '/old-costs', redirect: '/costs' },
+            { path: '/:unknown(.*)*', component: () => Promise.reject(preloadError()) },
             { path: '/broken', component: () => Promise.reject(new Error('Cannot read properties of undefined')) },
         ],
     })
@@ -102,9 +103,27 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs?trip=7')
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs?trip=7')
         expect(page.replace).not.toHaveBeenCalled()
         expect(page.reload).not.toHaveBeenCalled()
+    })
+
+    it.each(['//evil.example/x', '/\\evil.example/x'])('stays on this site for the path %s', async (path) => {
+        await tap(path)
+        expect(sayOffline).toHaveBeenCalledOnce()
+
+        await comeOnline()
+
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000//evil.example/x')
+    })
+
+    it('keeps the address of an app shell that has its own scheme', async () => {
+        page.href = 'app://localhost/'
+        await tap('/costs')
+
+        await comeOnline()
+
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('app://localhost/costs')
     })
 
     it('asks for version.json under the base path', async () => {
@@ -126,7 +145,7 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(page.replace).toHaveBeenCalledExactlyOnceWith('/costs')
+        expect(page.replace).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
         expect(page.assign).not.toHaveBeenCalled()
     })
 
@@ -136,7 +155,7 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
     })
 
     it('opens the screen in place rather than load over what is still on screen', async () => {
@@ -264,7 +283,7 @@ describe('retryOfflineNavigation', () => {
         await tap('/costs')
         await settle()
 
-        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
     })
 
     it('ignores a screen the person already left when its code fails late', async () => {
@@ -293,7 +312,7 @@ describe('retryOfflineNavigation', () => {
         await tapped
         await settle()
 
-        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
     })
 
     it('opens a screen whose code failed because the connection dropped and came back', async () => {
@@ -309,7 +328,7 @@ describe('retryOfflineNavigation', () => {
         await tapped
         await settle()
 
-        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
     })
 
     it('opens a screen that failed on back', async () => {
@@ -324,7 +343,7 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
     })
 
     it('says nothing of a retry in place that the person left', async () => {
@@ -351,7 +370,7 @@ describe('retryOfflineNavigation', () => {
 
         await comeOnline()
 
-        expect(page.assign).toHaveBeenCalledExactlyOnceWith(href)
+        expect(page.assign).toHaveBeenCalledExactlyOnceWith(new URL(href, current).href)
         expect(page.reload).toHaveBeenCalledOnce()
         expect(page.assign.mock.invocationCallOrder[0]).toBeLessThan(page.reload.mock.invocationCallOrder[0]!)
     })
@@ -373,7 +392,7 @@ describe('retryOfflineNavigation', () => {
             await tap('/costs')
             await settle()
 
-            expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+            expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
             expect(reload).not.toHaveBeenCalled()
         })
 
@@ -390,7 +409,7 @@ describe('retryOfflineNavigation', () => {
 
             await tap('/costs')
             await settle()
-            expect(page.assign).toHaveBeenCalledExactlyOnceWith('/costs')
+            expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
             expect(reload).not.toHaveBeenCalled()
         })
 
