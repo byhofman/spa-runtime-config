@@ -1,5 +1,7 @@
-export { getConfigurationValue, clearConfigCache } from './configuration'
+export { getConfigurationValue, loadConfiguration, clearConfigCache } from './configuration'
+export type { LoadConfigurationOptions } from './configuration'
 export { watchForNewVersion } from './watchForNewVersion'
 export type { NewVersionWatch, WatchForNewVersionOptions, NavigationHooks, AfterNavigationHook, RouteLocation } from './watchForNewVersion'
+export { untouchedSinceNavigation } from './untouchedSinceNavigation'
 export { retryOfflineNavigation } from './offlineNavigation'
 export type { OfflineNavigationOptions, OfflineNavigationRouter } from './offlineNavigation'

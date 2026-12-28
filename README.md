@@ -80,7 +80,7 @@ A `vite:preloadError` (a lazy chunk of the running build is gone from the server
 | Option | Default | |
 |---|---|---|
 | `router` | — | Anything with `afterEach(hook)`; a vue-router instance fits as is. Without it, only a hidden page triggers the reload. |
-| `canReload` | always `true` | Return `false` while the page holds unsaved state. |
+| `canReload` | always `true` | Return `false` while the page holds unsaved state. `untouchedSinceNavigation(router)` makes one that says no from the first typed or picked value until the next screen. Create it before the watcher, or in its options. |
 | `disabled` | `false` | Turns the watcher off. Prototype mode needs no flag: the plugin does not mark a prototype build. |
 | `basePath` | `'/'` | Pass `import.meta.env.BASE_URL` when the app is served from a sub-path. An absolute path (`/app` or `/app/`) is used as is. A relative one (`./`) is resolved against the document, the anchor index.html's own `./assets/…` already resolve against, so it holds wherever a relative-base build loads at all (hash routing, a static folder). |
 | `interval` | 5 minutes | Milliseconds between checks while the page is open. |
@@ -136,7 +136,7 @@ It needs vue-router 4 and wraps `push` and `replace`, because the router does no
 
 ## Runtime configuration
 
-See [docs/Usage.md](docs/Usage.md) for integration and API reference.
+`loadConfiguration(defaults)` reads `application.config.json` once and fills in the app's defaults. See [docs/reference.md](docs/reference.md).
 
 ## Development
 

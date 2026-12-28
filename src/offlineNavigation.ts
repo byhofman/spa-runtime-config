@@ -1,5 +1,5 @@
 import { isChunkLoadFailure, retriedFailures } from './chunkFailures'
-import { fetchDeployedVersion, isOffline, PROBE_TIMEOUT_MS, resolveVersionUrl } from './deployedVersion'
+import { fetchDeployedVersion, isOffline, resolveVersionUrl } from './deployedVersion'
 
 const FIRST_RETRY_MS = 5_000
 const LONGEST_RETRY_MS = 60_000
@@ -150,7 +150,7 @@ export function startRetrying(
         }
         const target = waiting
         const { signal } = (attempt = new AbortController())
-        const answer = await fetchDeployedVersion(versionUrl, signal, PROBE_TIMEOUT_MS)
+        const answer = await fetchDeployedVersion(versionUrl, signal)
         if (signal.aborted) {
             return
         }
