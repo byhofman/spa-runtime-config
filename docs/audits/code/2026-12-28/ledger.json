@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "lens": "code",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "mode": "full",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "items": [
+    {
+      "id": "app:spa-runtime-config",
+      "kind": "app",
+      "label": "the app as a whole",
+      "checks": [
+        {
+          "check": "conformance-layout",
+          "status": "checked",
+          "basis": "a library without screens: tests are *.test.ts beside their source, .gitignore:75 ignores .claude, Yarn 4 through packageManager (package.json:4); the layout rules for apps do not apply"
+        },
+        {
+          "check": "conformance-docs",
+          "status": "finding",
+          "findings": [
+            "code-2026-12-28-07"
+          ]
+        },
+        {
+          "check": "conformance-issues",
+          "status": "finding",
+          "findings": [
+            "code-2026-12-28-08"
+          ]
+        },
+        {
+          "check": "shared-packages",
+          "status": "n/a",
+          "reason": "this is itself the shared package"
+        }
+      ]
+    },
+    {
+      "id": "module:configuration",
+      "kind": "module",
+      "label": "Runtime configuration",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "src/configuration.ts:7-83 loads, caches and looks up config, nothing else"
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "src/configuration.ts:1 imports only axios"
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "finding",
+          "findings": [
+            "code-2026-12-28-06"
+          ]
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "finding",
+          "findings": [
+            "code-2026-12-28-01"
+          ]
+        },
+        {
+          "check": "boundary-validation",
+          "status": "finding",
+          "findings": [
+            "code-2026-12-28-05"
+          ]
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "checked",
+          "basis": "only the two public functions are exported (src/configuration.ts:7, :18)"
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "no function past two levels (src/configuration.ts:26-33)"
+        },
+        {
+          "check": "anti-patterns",
+          "status": "finding",
+          "findings": [
+            "code-2026-12-28-02",
+            "code-2026-12-28-03",
+            "code-2026-12-28-04"
+          ]
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "git log --name-only: the file changed once, so it is no hotspot"
+        }
+      ]
+    },
+    {
+      "id": "module:version-watch",
+      "kind": "module",
+      "label": "Reload on a new deploy",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts decides when to reload; src/deployedVersion.ts asks the site; src/watchForNewVersion.ts:233 shell check and :201-225 reload memory serve only that"
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts:1-3 imports only siblings; the router is an own interface (:11)"
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "checked",
+          "basis": "file and meta names live once in src/buildIdMeta.ts; the base path is resolved once in src/deployedVersion.ts:9"
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "checked",
+          "basis": "src/deployedVersion.ts:33 catches a failed probe and the caller waits for the next moment, as README.md:105 states"
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "src/deployedVersion.ts:30-32 checks the version file's shape"
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts: exports are the public API and startWatching for the tests"
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts:114-130 nests three levels, the limit"
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts:206-216 handles blocked storage, src/watchForNewVersion.ts:201 loops; the missing time limit is an operations finding"
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "the most changed source file (6 commits); its one finding is under operations"
+        }
+      ]
+    },
+    {
+      "id": "module:offline-navigation",
+      "kind": "module",
+      "label": "Offline taps",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts retries one failed screen; src/chunkFailures.ts knows the browsers' messages"
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts:15-22 describes the router itself, no import of vue-router"
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "checked",
+          "basis": "chunk messages live once in src/chunkFailures.ts:1-6"
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts:122-125 logs every navigation error it does not handle"
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts:118-131 filters by failure kind and by the latest navigation"
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "checked",
+          "basis": "src/index.ts:4-5 exports the function and two types only"
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts:146-172 nests two levels"
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts:201-215 undoes everything it registered"
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "3 commits, no finding here"
+        }
+      ]
+    },
+    {
+      "id": "module:vite-plugin",
+      "kind": "module",
+      "label": "The versionFile plugin",
+      "checks": [
+        {
+          "check": "one-responsibility",
+          "status": "checked",
+          "basis": "src/vite.ts writes the version, src/buildId.ts chooses it"
+        },
+        {
+          "check": "dependency-direction",
+          "status": "checked",
+          "basis": "src/buildId.ts takes env, git and clock as arguments (:1-6)"
+        },
+        {
+          "check": "duplicated-knowledge",
+          "status": "checked",
+          "basis": "names from src/buildIdMeta.ts"
+        },
+        {
+          "check": "errors-loud-and-typed",
+          "status": "checked",
+          "basis": "src/vite.ts:49 catches a missing git and falls back as README.md:65 says"
+        },
+        {
+          "check": "boundary-validation",
+          "status": "checked",
+          "basis": "src/buildId.ts:9-18 skips empty values"
+        },
+        {
+          "check": "naming-and-visibility",
+          "status": "checked",
+          "basis": "versionFile and its options are exported, the rest is not"
+        },
+        {
+          "check": "complexity",
+          "status": "checked",
+          "basis": "src/buildId.ts:8-19 is a flat list of guards"
+        },
+        {
+          "check": "anti-patterns",
+          "status": "checked",
+          "basis": "read whole, none found"
+        },
+        {
+          "check": "hotspot",
+          "status": "checked",
+          "basis": "2 commits, no finding"
+        }
+      ]
+    }
+  ]
+}

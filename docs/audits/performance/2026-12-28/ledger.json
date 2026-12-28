@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "lens": "performance",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "mode": "full",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "items": [
+    {
+      "id": "app:spa-runtime-config",
+      "kind": "app",
+      "label": "the app as a whole",
+      "checks": [
+        {
+          "check": "bundle-budget",
+          "status": "finding",
+          "findings": [
+            "performance-2026-12-28-01"
+          ]
+        }
+      ]
+    }
+  ]
+}

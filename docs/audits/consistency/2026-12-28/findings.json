@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "lens": "consistency",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "tracking": "#15",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "rating": {
+    "score": 4,
+    "rationale": "2 medium, 2 low open: 5 − weights = 4.2, rounded to a half step"
+  },
+  "findings": [
+    {
+      "id": "consistency-2026-12-28-01",
+      "fingerprint": "change:offline-retry-shared#sibling-apps",
+      "title": "omway still runs its own copy of the offline retry",
+      "item": "change:offline-retry-shared",
+      "check": "sibling-apps",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The shared version fixes things the copy still has, such as taking a person back to a screen after they went elsewhere. It is merged but in no release, so omway cannot use it yet.",
+      "expected": "sibling-apps: siblings using the same concept use the same behaviour.",
+      "improvement": "Release the package, then replace src/lib/offlineNavigation.ts in omway.",
+      "evidence": [
+        {
+          "type": "command",
+          "command": "git -C ~/git/omway grep -n retryOfflineNavigation origin/main",
+          "output": "src/Omway.Web/src/lib/offlineNavigation.ts:42 and App.vue:173 use the own copy; the last tag here is v2.2.0, before #13"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "consistency-2026-12-28-02",
+      "fingerprint": "change:config-docs#capability-claims/ssr",
+      "title": "The docs promise server rendering that does not work",
+      "item": "change:config-docs",
+      "check": "capability-claims",
+      "severity": "medium",
+      "effort": "S",
+      "description": "Usage.md says the loader detects a server and returns an empty configuration. It reads sessionStorage before it looks for a window, so on Node it fails with \"sessionStorage is not defined\".",
+      "expected": "capability-claims: every text about what the product can do is true.",
+      "improvement": "Look for the window first, or drop the section: no app renders on a server.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "docs/Usage.md",
+          "line": 104
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 36,
+          "note": "reads storage"
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 41,
+          "note": "only then looks for a window"
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "S1 on Node 24: \"sessionStorage is not defined\""
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "consistency-2026-12-28-03",
+      "fingerprint": "change:config-docs#capability-claims/silent",
+      "title": "A missing optional file is not \"silently ignored\"",
+      "item": "change:config-docs",
+      "check": "capability-claims",
+      "severity": "low",
+      "effort": "S",
+      "description": "Every new tab logs an error for the local override file, which production hosts do not have. That buries real errors.",
+      "expected": "capability-claims: every text about what the product does is true.",
+      "improvement": "Log nothing for a 404.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "docs/Usage.md",
+          "line": 20
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 68
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P7: console.error called once for the missing local file"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "issue": "#12"
+      }
+    },
+    {
+      "id": "consistency-2026-12-28-04",
+      "fingerprint": "change:config-docs#docs-in-step/merge",
+      "title": "A local override of one nested value drops the values beside it",
+      "item": "change:config-docs",
+      "check": "docs-in-step",
+      "severity": "low",
+      "effort": "S",
+      "description": "Usage.md says the local file is merged on top, with a nested example. Only the top level is merged: overriding featureFlags.darkMode loses every other flag on a developer machine.",
+      "expected": "docs-in-step: the docs describe the behaviour.",
+      "improvement": "Say that only the top level is merged, or merge deeper.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "docs/Usage.md",
+          "line": 18
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 45
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P5: \"Key does not exist in AppConfiguration: flags.b\""
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    }
+  ]
+}

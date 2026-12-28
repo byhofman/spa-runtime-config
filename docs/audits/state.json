@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "lenses": {
+    "done": {
+      "lastCommit": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb",
+      "date": "2026-12-28",
+      "mode": "full",
+      "rating": 3.5,
+      "runs": 1,
+      "report": "docs/audits/done/2026-12-28.md",
+      "findings": "docs/audits/done/2026-12-28/findings.json"
+    },
+    "consistency": {
+      "lastCommit": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb",
+      "date": "2026-12-28",
+      "mode": "full",
+      "rating": 4,
+      "runs": 1,
+      "report": "docs/audits/consistency/2026-12-28.md",
+      "findings": "docs/audits/consistency/2026-12-28/findings.json"
+    },
+    "operations": {
+      "lastCommit": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb",
+      "date": "2026-12-28",
+      "mode": "full",
+      "rating": 4.5,
+      "runs": 1,
+      "report": "docs/audits/operations/2026-12-28.md",
+      "findings": "docs/audits/operations/2026-12-28/findings.json"
+    },
+    "performance": {
+      "lastCommit": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb",
+      "date": "2026-12-28",
+      "mode": "full",
+      "rating": 4.5,
+      "runs": 1,
+      "report": "docs/audits/performance/2026-12-28.md",
+      "findings": "docs/audits/performance/2026-12-28/findings.json"
+    },
+    "code": {
+      "lastCommit": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb",
+      "date": "2026-12-28",
+      "mode": "full",
+      "rating": 2.5,
+      "runs": 1,
+      "report": "docs/audits/code/2026-12-28.md",
+      "findings": "docs/audits/code/2026-12-28/findings.json"
+    }
+  }
+}
