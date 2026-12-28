@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "lens": "performance",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "tracking": "#15",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "rating": {
+    "score": 4.5,
+    "rationale": "1 medium open: 5 − weights = 4.7, rounded to a half step"
+  },
+  "findings": [
+    {
+      "id": "performance-2026-12-28-01",
+      "fingerprint": "app:spa-runtime-config#bundle-budget",
+      "title": "Every app carries axios to read two small files",
+      "item": "app:spa-runtime-config",
+      "check": "bundle-budget",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The package is 27.9 kB compressed and holds axios whole for two GET requests. Balans went from under 170 kB to 184.1 kB with it. Importing only the watcher brings it along too.",
+      "expected": "bundle-budget: no dependency shipped whole for one function.",
+      "improvement": "Use fetch.",
+      "evidence": [
+        {
+          "type": "command",
+          "command": "yarn build; gzip -c dist/spa-runtime-config.js | wc -c; grep -c AxiosError dist/spa-runtime-config.js",
+          "output": "27875 bytes compressed (88634 raw), AxiosError on 6 lines"
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 1
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "issue": "#7"
+      }
+    }
+  ]
+}

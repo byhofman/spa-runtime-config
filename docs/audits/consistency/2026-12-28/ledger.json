@@ -1,0 +1,332 @@
+{
+  "schemaVersion": 1,
+  "lens": "consistency",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "mode": "full",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "items": [
+    {
+      "id": "change:offline-retry-shared",
+      "kind": "change",
+      "label": "Offline retry: a copy in omway → exported here (#13)",
+      "checks": [
+        {
+          "check": "old-term-sweep",
+          "status": "checked",
+          "basis": "README.md:107-135 is the only description"
+        },
+        {
+          "check": "copy-every-locale",
+          "status": "n/a",
+          "reason": "no text for people; the docs are English only"
+        },
+        {
+          "check": "capability-claims",
+          "status": "checked",
+          "basis": "README.md:107-135 matches the options in src/offlineNavigation.ts:24-35"
+        },
+        {
+          "check": "literal-values",
+          "status": "checked",
+          "basis": "5 s and 60 s in src/offlineNavigation.ts:4-5 match README.md:123"
+        },
+        {
+          "check": "api-contract",
+          "status": "checked",
+          "basis": "src/index.ts:4-5 against README.md:125-131"
+        },
+        {
+          "check": "docs-in-step",
+          "status": "checked",
+          "basis": "README.md:7 and :107"
+        },
+        {
+          "check": "tests-follow",
+          "status": "checked",
+          "basis": "src/offlineNavigation.test.ts:85-440 covers the new behaviour"
+        },
+        {
+          "check": "co-change-history",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts, src/index.ts and README.md changed together"
+        },
+        {
+          "check": "sibling-apps",
+          "status": "finding",
+          "findings": [
+            "consistency-2026-12-28-01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "change:offline-failure-no-reload",
+      "kind": "change",
+      "label": "A chunk that fails offline: reload → no reload (#13)",
+      "checks": [
+        {
+          "check": "old-term-sweep",
+          "status": "checked",
+          "basis": "grep preloadError: only src/watchForNewVersion.ts and its test"
+        },
+        {
+          "check": "copy-every-locale",
+          "status": "n/a",
+          "reason": "no text for people; the docs are English only"
+        },
+        {
+          "check": "capability-claims",
+          "status": "checked",
+          "basis": "README.md:78 says an offline failure does not count"
+        },
+        {
+          "check": "literal-values",
+          "status": "checked",
+          "basis": "no value changed"
+        },
+        {
+          "check": "api-contract",
+          "status": "checked",
+          "basis": "no signature changed"
+        },
+        {
+          "check": "docs-in-step",
+          "status": "checked",
+          "basis": "README.md:78 and :133"
+        },
+        {
+          "check": "tests-follow",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.test.ts:432 and :450"
+        },
+        {
+          "check": "co-change-history",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts and README.md changed together"
+        },
+        {
+          "check": "sibling-apps",
+          "status": "checked",
+          "basis": "omway handles offline chunk failures in its own copy, reported under change:offline-retry-shared"
+        }
+      ]
+    },
+    {
+      "id": "change:reload-when-site-answers",
+      "kind": "change",
+      "label": "Reload at once → only when version.json answers, plus safeMoment (#9)",
+      "checks": [
+        {
+          "check": "old-term-sweep",
+          "status": "checked",
+          "basis": "no text left that promises an immediate reload"
+        },
+        {
+          "check": "copy-every-locale",
+          "status": "n/a",
+          "reason": "no text for people; the docs are English only"
+        },
+        {
+          "check": "capability-claims",
+          "status": "checked",
+          "basis": "README.md:76, :91 and :101 against src/watchForNewVersion.ts:77-112"
+        },
+        {
+          "check": "literal-values",
+          "status": "checked",
+          "basis": "5 s in README.md:76 and src/deployedVersion.ts:3; 5 minutes in README.md:86 and src/watchForNewVersion.ts:34"
+        },
+        {
+          "check": "api-contract",
+          "status": "checked",
+          "basis": "NewVersionWatch (src/watchForNewVersion.ts:38-48) against README.md:89-96"
+        },
+        {
+          "check": "docs-in-step",
+          "status": "checked",
+          "basis": "README.md:69-105"
+        },
+        {
+          "check": "tests-follow",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.test.ts:465-535"
+        },
+        {
+          "check": "co-change-history",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts and README.md changed together"
+        },
+        {
+          "check": "sibling-apps",
+          "status": "checked",
+          "basis": "omway, healthy-habits and platform are on ^2.2.0, which has it; coach and noted do not use the watcher"
+        }
+      ]
+    },
+    {
+      "id": "change:yarn-for-npm",
+      "kind": "change",
+      "label": "npm → Yarn 4",
+      "checks": [
+        {
+          "check": "old-term-sweep",
+          "status": "checked",
+          "basis": "git grep \"npm install|npm ci|npm run|package-lock|.npmrc\": no hit"
+        },
+        {
+          "check": "copy-every-locale",
+          "status": "n/a",
+          "reason": "no text for people; the docs are English only"
+        },
+        {
+          "check": "capability-claims",
+          "status": "checked",
+          "basis": "README.md:141-149 uses yarn"
+        },
+        {
+          "check": "literal-values",
+          "status": "checked",
+          "basis": "no value changed"
+        },
+        {
+          "check": "api-contract",
+          "status": "checked",
+          "basis": "package.json:13-22: the exports are unchanged"
+        },
+        {
+          "check": "docs-in-step",
+          "status": "checked",
+          "basis": "README.md:141-153"
+        },
+        {
+          "check": "tests-follow",
+          "status": "checked",
+          "basis": "no test names npm"
+        },
+        {
+          "check": "co-change-history",
+          "status": "checked",
+          "basis": "package-lock.json and .npmrc are gone, yarn.lock and .yarnrc.yml came"
+        },
+        {
+          "check": "sibling-apps",
+          "status": "checked",
+          "basis": "the sibling apps were already on Yarn"
+        }
+      ]
+    },
+    {
+      "id": "change:version-from-tag",
+      "kind": "change",
+      "label": "Version in package.json → version from the tag",
+      "checks": [
+        {
+          "check": "old-term-sweep",
+          "status": "checked",
+          "basis": "package.json:3 stays 0.1.0 and is overwritten at release"
+        },
+        {
+          "check": "copy-every-locale",
+          "status": "n/a",
+          "reason": "no text for people; the docs are English only"
+        },
+        {
+          "check": "capability-claims",
+          "status": "checked",
+          "basis": "README.md:153 describes the workflow as .github/workflows/publish.yml does it"
+        },
+        {
+          "check": "literal-values",
+          "status": "checked",
+          "basis": "template v4.6.3 in .github/workflows/publish.yml:1 is the newest pipeline-templates release"
+        },
+        {
+          "check": "api-contract",
+          "status": "checked",
+          "basis": "package.json:13-22: the exports are unchanged"
+        },
+        {
+          "check": "docs-in-step",
+          "status": "checked",
+          "basis": "README.md:151-153"
+        },
+        {
+          "check": "tests-follow",
+          "status": "checked",
+          "basis": "no test covers it"
+        },
+        {
+          "check": "co-change-history",
+          "status": "checked",
+          "basis": "workflow and README changed together"
+        },
+        {
+          "check": "sibling-apps",
+          "status": "checked",
+          "basis": "the workflow is the shared template, kept in step at v4.6.3"
+        }
+      ]
+    },
+    {
+      "id": "change:config-docs",
+      "kind": "change",
+      "label": "docs/Usage.md as the description of the config loader",
+      "checks": [
+        {
+          "check": "old-term-sweep",
+          "status": "checked",
+          "basis": "no renamed term"
+        },
+        {
+          "check": "copy-every-locale",
+          "status": "n/a",
+          "reason": "no text for people; the docs are English only"
+        },
+        {
+          "check": "capability-claims",
+          "status": "finding",
+          "findings": [
+            "consistency-2026-12-28-02",
+            "consistency-2026-12-28-03"
+          ]
+        },
+        {
+          "check": "literal-values",
+          "status": "checked",
+          "basis": "no limit or price"
+        },
+        {
+          "check": "api-contract",
+          "status": "checked",
+          "basis": "the signatures in Usage.md:41 and :65 match src/configuration.ts:7 and :18"
+        },
+        {
+          "check": "docs-in-step",
+          "status": "finding",
+          "findings": [
+            "consistency-2026-12-28-04"
+          ]
+        },
+        {
+          "check": "tests-follow",
+          "status": "checked",
+          "basis": "src/configuration.test.ts asserts the current behaviour"
+        },
+        {
+          "check": "co-change-history",
+          "status": "checked",
+          "basis": "src/configuration.ts changed once; Usage.md was not affected since"
+        },
+        {
+          "check": "sibling-apps",
+          "status": "checked",
+          "basis": "grep getConfigurationValue in noted, coach, omway and platform: none renders on a server or relies on a nested override"
+        }
+      ]
+    }
+  ]
+}

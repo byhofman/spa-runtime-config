@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "lens": "done",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "tracking": "#15",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "rating": {
+    "score": 3.5,
+    "rationale": "4 medium, 2 low open: 5 − weights = 3.6, rounded to a half step"
+  },
+  "findings": [
+    {
+      "id": "done-2026-12-28-01",
+      "fingerprint": "issue:13#criteria-split/replace-on-redirect",
+      "title": "A replace that a guard redirects comes back as a new entry",
+      "item": "issue:13",
+      "check": "criteria-split",
+      "severity": "low",
+      "effort": "S",
+      "description": "After an offline retry the back button then has one page more than it should. The same goes for a back or forward navigation that failed.",
+      "expected": "criteria-split: the retried navigation does what the tapped one would have done.",
+      "improvement": "Carry the flag through the redirect, when vue-router offers it.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/offlineNavigation.ts",
+          "line": 49,
+          "note": "states the back and forward case"
+        },
+        {
+          "type": "file",
+          "file": "src/offlineNavigation.ts",
+          "line": 90
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified",
+        "note": "Known when #13 was merged."
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "done-2026-12-28-02",
+      "fingerprint": "test:configuration#error-paths",
+      "title": "No test covers the config loader going wrong beyond one failed request",
+      "item": "test:configuration",
+      "check": "error-paths",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The tests never try again after a failure, block storage or run without a window, so the three defects above went unnoticed. One test even pins the empty result of a failure.",
+      "expected": "error-paths: each error branch is driven by a test that asserts the outcome.",
+      "improvement": "Add the probes of this audit as tests with the fix.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.test.ts",
+          "line": 82
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 42,
+          "note": "never run by a test"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "issue": "#12"
+      }
+    },
+    {
+      "id": "done-2026-12-28-03",
+      "fingerprint": "test:vite#error-paths",
+      "title": "Reading the git commit is not tested",
+      "item": "test:vite",
+      "check": "error-paths",
+      "severity": "low",
+      "effort": "S",
+      "description": "The plugin falls back to the build time when git is missing. Only the choice is tested, not the call to git, so a mistake there would show only as odd version ids.",
+      "expected": "error-paths: each error branch is driven by a test that asserts the outcome.",
+      "improvement": "Build once inside and once outside a git folder.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/vite.ts",
+          "line": 46
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "done-2026-12-28-04",
+      "fingerprint": "test:configuration#mutation-survives",
+      "title": "One break in the code configuration covers goes unnoticed",
+      "item": "test:configuration",
+      "check": "mutation-survives",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The whole suite stays green after: configuration.ts:61 `!contentType?.includes('application/json')` → `false`.",
+      "expected": "mutation-survives: flip one condition, boundary or return by hand and the tests must fail.",
+      "improvement": "Add a case that fails for each.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 61
+        },
+        {
+          "type": "command",
+          "command": "change configuration.ts:61, then vitest run",
+          "output": "all 97 tests passed"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "done-2026-12-28-05",
+      "fingerprint": "test:watchForNewVersion#mutation-survives",
+      "title": "2 breaks in the code watchForNewVersion covers go unnoticed",
+      "item": "test:watchForNewVersion",
+      "check": "mutation-survives",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The whole suite stays green after: watchForNewVersion.ts:160 `to.path !== from.path` → `true`; watchForNewVersion.ts:115 `deployedVersion || checking || stopped` → `deployedVersion || stopped`.",
+      "expected": "mutation-survives: flip one condition, boundary or return by hand and the tests must fail.",
+      "improvement": "Add a case that fails for each.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/watchForNewVersion.ts",
+          "line": 160
+        },
+        {
+          "type": "command",
+          "command": "change watchForNewVersion.ts:160, then vitest run",
+          "output": "all 97 tests passed"
+        },
+        {
+          "type": "file",
+          "file": "src/watchForNewVersion.ts",
+          "line": 115
+        },
+        {
+          "type": "command",
+          "command": "change watchForNewVersion.ts:115, then vitest run",
+          "output": "all 97 tests passed"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "done-2026-12-28-06",
+      "fingerprint": "test:offlineNavigation#mutation-survives",
+      "title": "2 breaks in the code offlineNavigation covers go unnoticed",
+      "item": "test:offlineNavigation",
+      "check": "mutation-survives",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The whole suite stays green after: offlineNavigation.ts:181 `if (stopped || waiting) {` → `if (waiting) {`; offlineNavigation.ts:178 `error === supersededError ? 'left' : 'failed'` → `'failed'`.",
+      "expected": "mutation-survives: flip one condition, boundary or return by hand and the tests must fail.",
+      "improvement": "Add a case that fails for each.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/offlineNavigation.ts",
+          "line": 181
+        },
+        {
+          "type": "command",
+          "command": "change offlineNavigation.ts:181, then vitest run",
+          "output": "all 97 tests passed"
+        },
+        {
+          "type": "file",
+          "file": "src/offlineNavigation.ts",
+          "line": 178
+        },
+        {
+          "type": "command",
+          "command": "change offlineNavigation.ts:178, then vitest run",
+          "output": "all 97 tests passed"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    }
+  ]
+}

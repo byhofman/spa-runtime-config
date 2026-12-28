@@ -1,0 +1,302 @@
+{
+  "schemaVersion": 1,
+  "lens": "code",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "tracking": "#15",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "rating": {
+    "score": 2.5,
+    "rationale": "1 high, 4 medium, 3 low open: 5 − weights = 2.5, rounded to a half step, at most 3.5 with a high open"
+  },
+  "findings": [
+    {
+      "id": "code-2026-12-28-01",
+      "fingerprint": "module:configuration#errors-loud-and-typed",
+      "title": "One failed config load breaks the app until the tab closes",
+      "item": "module:configuration",
+      "check": "errors-loud-and-typed",
+      "severity": "high",
+      "effort": "S",
+      "description": "When a config file fails to load once, the empty result is saved for the whole session, also across a page reload. In noted sign-in then fails while the screen says \"Check your connection and try again\", which cannot help in that tab. In omway and the platform portals nobody can sign in. No app calls clearConfigCache.",
+      "expected": "errors-loud-and-typed: no catch without acting on it. A caller cannot tell a failed load from a missing key.",
+      "improvement": "Save only a result whose files all loaded or answered 404, and let a failed load be tried again.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 70,
+          "note": "any error becomes {}"
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 50,
+          "note": "the result is saved whatever happened"
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 63,
+          "note": "a wrong content type does the same"
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P1: the first request fails, the second would succeed; getConfigurationValue still throws \"Key does not exist in AppConfiguration: apiUrl\""
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "survived",
+        "note": "Known since 2026-12-26 from a comment on #12, answered \"later\". The error is logged, so it is not silent."
+      },
+      "disposition": {
+        "issue": "#12"
+      }
+    },
+    {
+      "id": "code-2026-12-28-02",
+      "fingerprint": "module:configuration#anti-patterns/stale-after-deploy",
+      "title": "A new build keeps running on the old config",
+      "item": "module:configuration",
+      "check": "anti-patterns",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The config stays in sessionStorage when the watcher reloads the page into a new version. A key the new build needs is missing, and a changed value is not seen, until the tab closes.",
+      "expected": "anti-patterns: happy-path-only.",
+      "improvement": "Keep the config per build id, or clear it before the watcher reloads.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 37
+        },
+        {
+          "type": "file",
+          "file": "src/watchForNewVersion.ts",
+          "line": 110,
+          "note": "reloads without clearing the config"
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P2: a key added after the first read is not found by a freshly loaded module"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "issue": "#12"
+      }
+    },
+    {
+      "id": "code-2026-12-28-03",
+      "fingerprint": "module:configuration#anti-patterns/storage-blocked",
+      "title": "With browser storage blocked, no config value can be read",
+      "item": "module:configuration",
+      "check": "anti-patterns",
+      "severity": "medium",
+      "effort": "S",
+      "description": "getConfigurationValue throws a SecurityError where sessionStorage is blocked, although the files themselves load fine. The watcher in the same package does handle this.",
+      "expected": "anti-patterns: happy-path-only.",
+      "improvement": "Read and write the cache in a try, as the watcher does, and go on without it.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 74
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 82
+        },
+        {
+          "type": "file",
+          "file": "src/watchForNewVersion.ts",
+          "line": 212,
+          "note": "the watcher catches it"
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P3: \"SecurityError: denied\" instead of the value"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "code-2026-12-28-04",
+      "fingerprint": "module:configuration#anti-patterns/parallel-reads",
+      "title": "Reading several keys at once loads both files for every key",
+      "item": "module:configuration",
+      "check": "anti-patterns",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The cache fills only after the first load ends, so keys read at the same time each fetch both files. Balans saw 20 requests before anything could draw and now keeps its own loader.",
+      "expected": "anti-patterns: happy-path-only. docs/Usage.md:43 promises no extra requests for later calls.",
+      "improvement": "Share the load that is under way.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 36
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 46
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P4: two reads at once make 4 requests, not 2"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "issue": "#8"
+      }
+    },
+    {
+      "id": "code-2026-12-28-05",
+      "fingerprint": "module:configuration#boundary-validation",
+      "title": "A name every object has counts as a config key",
+      "item": "module:configuration",
+      "check": "boundary-validation",
+      "severity": "low",
+      "effort": "S",
+      "description": "getConfigurationValue(\"toString\") returns a function instead of throwing, because the lookup also sees inherited names. Only a key with such a name is affected.",
+      "expected": "boundary-validation: input is validated at the trust boundary.",
+      "improvement": "Look only at own keys.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 28
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P8: resolved \"[Function toString]\" instead of rejecting"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "code-2026-12-28-06",
+      "fingerprint": "module:configuration#duplicated-knowledge",
+      "title": "Apps served with a relative base share one config cache",
+      "item": "module:configuration",
+      "check": "duplicated-knowledge",
+      "severity": "low",
+      "effort": "S",
+      "description": "The config cuts the base path itself while the watcher resolves it against the page. With base \"./\" the cache key is \".-config\" for every app on the same site, so a second app opened in the same tab can read the config of the first.",
+      "expected": "duplicated-knowledge: one rule, one place.",
+      "improvement": "Resolve the base path once, against the document, and use that in the key.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 23
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 74
+        },
+        {
+          "type": "file",
+          "file": "src/deployedVersion.ts",
+          "line": 10,
+          "note": "the other way"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "code-2026-12-28-07",
+      "fingerprint": "app:spa-runtime-config#conformance-docs",
+      "title": "docs/Usage.md is not one of the allowed docs and repeats the README",
+      "item": "app:spa-runtime-config",
+      "check": "conformance-docs",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The standard allows docs/reference.md for detail. Usage.md also repeats the install step, without the registry and token the README says are needed, so following it alone fails.",
+      "expected": "conformance-docs: no doc beyond the list in standards/docs.md; each fact lives in one place.",
+      "improvement": "Move it to docs/reference.md and drop the install section.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "docs/Usage.md",
+          "line": 5
+        },
+        {
+          "type": "file",
+          "file": "README.md",
+          "line": 139
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "code-2026-12-28-08",
+      "fingerprint": "app:spa-runtime-config#conformance-issues",
+      "title": "Two wishes each have two open issues",
+      "item": "app:spa-runtime-config",
+      "check": "conformance-issues",
+      "severity": "low",
+      "effort": "S",
+      "description": "#7 and #11 both ask to drop axios; #8 and #12 both ask for one typed read of the whole config. The defect above sits in a comment on #12, where its low priority hides it.",
+      "expected": "conformance-issues: one requirement, one issue.",
+      "improvement": "Close #11 into #7 and #8 into #12, and drop the old factory labels.",
+      "evidence": [
+        {
+          "type": "command",
+          "command": "gh issue list -R byhofman/spa-runtime-config --state open",
+          "output": "#7, #8, #11, #12; priorities medium, low, low, low; labels \"factory: new work\" on #11 and \"factory: later\" on #12"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    }
+  ]
+}

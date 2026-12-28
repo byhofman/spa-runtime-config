@@ -1,0 +1,514 @@
+{
+  "schemaVersion": 1,
+  "lens": "done",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "mode": "full",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "items": [
+    {
+      "id": "issue:5",
+      "kind": "issue",
+      "label": "A static web frontend reloads itself when a new version is deployed",
+      "checks": [
+        {
+          "check": "criteria-split",
+          "status": "checked",
+          "basis": "plugin writes version.json (src/vite.ts:33-42); polls on focus, visibility and an interval (src/watchForNewVersion.ts:165-168); reloads on a route change or when hidden (:132-163); canReload (:70); preloadError (:145); idle in a shell (:233) and prototype mode (src/vite.ts:25); tests with fake clock and fetch"
+        },
+        {
+          "check": "trace-link",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts, src/vite.ts, src/buildId.ts; src/watchForNewVersion.test.ts, src/vite.test.ts"
+        },
+        {
+          "check": "entry-point",
+          "status": "checked",
+          "basis": "exported in dist/spa-runtime-config.d.ts and dist/vite.d.ts after yarn build"
+        },
+        {
+          "check": "screen",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "api",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "mock-parity",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "persistence-round-trip",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "i18n-complete",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "locale-format",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "tests",
+          "status": "checked",
+          "basis": "yarn coverage at 5ae9ad9: 97 passed in 5 files"
+        },
+        {
+          "check": "run-mock",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "run-real",
+          "status": "blocked",
+          "reason": "no real browser run: a page going offline or a deploy under an open tab was only simulated in jsdom"
+        }
+      ],
+      "verdict": "partial"
+    },
+    {
+      "id": "issue:9",
+      "kind": "issue",
+      "label": "Reload only when the site answers, and at a moment an unattended page names",
+      "checks": [
+        {
+          "check": "criteria-split",
+          "status": "checked",
+          "basis": "safeMoment() on the handle (src/watchForNewVersion.ts:47); version file fetched right before a reload (:93-97)"
+        },
+        {
+          "check": "trace-link",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.ts:80-112; src/watchForNewVersion.test.ts:465-625"
+        },
+        {
+          "check": "entry-point",
+          "status": "checked",
+          "basis": "exported in dist/spa-runtime-config.d.ts and dist/vite.d.ts after yarn build"
+        },
+        {
+          "check": "screen",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "api",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "mock-parity",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "persistence-round-trip",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "i18n-complete",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "locale-format",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "tests",
+          "status": "checked",
+          "basis": "yarn coverage at 5ae9ad9: 97 passed in 5 files"
+        },
+        {
+          "check": "run-mock",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "run-real",
+          "status": "blocked",
+          "reason": "no real browser run: a page going offline or a deploy under an open tab was only simulated in jsdom"
+        }
+      ],
+      "verdict": "partial"
+    },
+    {
+      "id": "issue:13",
+      "kind": "issue",
+      "label": "No extra reload after an offline chunk failure; export the offline navigation retry",
+      "checks": [
+        {
+          "check": "criteria-split",
+          "status": "finding",
+          "findings": [
+            "done-2026-12-28-01"
+          ]
+        },
+        {
+          "check": "trace-link",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts, src/chunkFailures.ts; src/offlineNavigation.test.ts, src/watchForNewVersion.test.ts:450"
+        },
+        {
+          "check": "entry-point",
+          "status": "checked",
+          "basis": "exported in dist/spa-runtime-config.d.ts and dist/vite.d.ts after yarn build"
+        },
+        {
+          "check": "screen",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "api",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "mock-parity",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "persistence-round-trip",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "i18n-complete",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "locale-format",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "tests",
+          "status": "checked",
+          "basis": "yarn coverage at 5ae9ad9: 97 passed in 5 files"
+        },
+        {
+          "check": "run-mock",
+          "status": "n/a",
+          "reason": "a library: no screens, API, mocks, stored data or texts"
+        },
+        {
+          "check": "run-real",
+          "status": "blocked",
+          "reason": "no real browser run: a page going offline or a deploy under an open tab was only simulated in jsdom"
+        }
+      ],
+      "verdict": "partial"
+    },
+    {
+      "id": "test:buildId",
+      "kind": "test",
+      "label": "buildId.test.ts",
+      "checks": [
+        {
+          "check": "real-path",
+          "status": "checked",
+          "basis": "src/buildId.test.ts:1-30 calls resolveBuildId"
+        },
+        {
+          "check": "assertions-can-fail",
+          "status": "checked",
+          "basis": "five tests compare the returned id"
+        },
+        {
+          "check": "mutation-survives",
+          "status": "checked",
+          "basis": "3 of 3 hand mutations turned a test red"
+        },
+        {
+          "check": "error-paths",
+          "status": "checked",
+          "basis": "both fallbacks are driven (:24, :28)"
+        },
+        {
+          "check": "async-wait",
+          "status": "checked",
+          "basis": "no waiting"
+        },
+        {
+          "check": "order-independent",
+          "status": "checked",
+          "basis": "no shared state; vitest --sequence.shuffle with seed 20261228 passed"
+        },
+        {
+          "check": "uncontrolled-inputs",
+          "status": "checked",
+          "basis": "env, git and clock are passed in"
+        },
+        {
+          "check": "no-outside-reach",
+          "status": "checked",
+          "basis": "fetch or axios is always replaced"
+        },
+        {
+          "check": "nothing-skipped",
+          "status": "checked",
+          "basis": "git grep for .skip, .only and .todo: no hit"
+        },
+        {
+          "check": "smell-advisory",
+          "status": "checked",
+          "basis": "read whole, nothing that hides a defect"
+        }
+      ]
+    },
+    {
+      "id": "test:configuration",
+      "kind": "test",
+      "label": "configuration.test.ts",
+      "checks": [
+        {
+          "check": "real-path",
+          "status": "checked",
+          "basis": "src/configuration.test.ts calls the real loader; only axios is replaced"
+        },
+        {
+          "check": "assertions-can-fail",
+          "status": "checked",
+          "basis": "values from the merged result, request counts and thrown errors"
+        },
+        {
+          "check": "mutation-survives",
+          "status": "finding",
+          "findings": [
+            "done-2026-12-28-04"
+          ]
+        },
+        {
+          "check": "error-paths",
+          "status": "finding",
+          "findings": [
+            "done-2026-12-28-02"
+          ]
+        },
+        {
+          "check": "async-wait",
+          "status": "checked",
+          "basis": "awaited calls only"
+        },
+        {
+          "check": "order-independent",
+          "status": "checked",
+          "basis": "src/configuration.test.ts:19 clears storage and mocks; vitest --sequence.shuffle with seed 20261228 passed"
+        },
+        {
+          "check": "uncontrolled-inputs",
+          "status": "checked",
+          "basis": "storage is jsdom's, cleared per test"
+        },
+        {
+          "check": "no-outside-reach",
+          "status": "checked",
+          "basis": "fetch or axios is always replaced"
+        },
+        {
+          "check": "nothing-skipped",
+          "status": "checked",
+          "basis": "git grep for .skip, .only and .todo: no hit"
+        },
+        {
+          "check": "smell-advisory",
+          "status": "checked",
+          "basis": "read whole, nothing that hides a defect"
+        }
+      ]
+    },
+    {
+      "id": "test:vite",
+      "kind": "test",
+      "label": "vite.test.ts",
+      "checks": [
+        {
+          "check": "real-path",
+          "status": "checked",
+          "basis": "src/vite.test.ts:30-50 runs a real vite build in a temporary folder"
+        },
+        {
+          "check": "assertions-can-fail",
+          "status": "checked",
+          "basis": "reads the written files back"
+        },
+        {
+          "check": "mutation-survives",
+          "status": "checked",
+          "basis": "3 of 3 hand mutations turned a test red"
+        },
+        {
+          "check": "error-paths",
+          "status": "finding",
+          "findings": [
+            "done-2026-12-28-03"
+          ]
+        },
+        {
+          "check": "async-wait",
+          "status": "checked",
+          "basis": "awaits the build"
+        },
+        {
+          "check": "order-independent",
+          "status": "checked",
+          "basis": "src/vite.test.ts:15-24 makes and removes the folder; vitest --sequence.shuffle with seed 20261228 passed"
+        },
+        {
+          "check": "uncontrolled-inputs",
+          "status": "checked",
+          "basis": "the version is passed in"
+        },
+        {
+          "check": "no-outside-reach",
+          "status": "checked",
+          "basis": "a local build in a temporary folder, no network"
+        },
+        {
+          "check": "nothing-skipped",
+          "status": "checked",
+          "basis": "git grep for .skip, .only and .todo: no hit"
+        },
+        {
+          "check": "smell-advisory",
+          "status": "checked",
+          "basis": "read whole, nothing that hides a defect"
+        }
+      ]
+    },
+    {
+      "id": "test:watchForNewVersion",
+      "kind": "test",
+      "label": "watchForNewVersion.test.ts",
+      "checks": [
+        {
+          "check": "real-path",
+          "status": "checked",
+          "basis": "starts the real watcher with a fake fetch"
+        },
+        {
+          "check": "assertions-can-fail",
+          "status": "checked",
+          "basis": "reload counts and requested addresses"
+        },
+        {
+          "check": "mutation-survives",
+          "status": "finding",
+          "findings": [
+            "done-2026-12-28-05"
+          ]
+        },
+        {
+          "check": "error-paths",
+          "status": "checked",
+          "basis": "offline, failing, hanging and malformed answers (:313, :329, :432, :465, :615)"
+        },
+        {
+          "check": "async-wait",
+          "status": "checked",
+          "basis": "fake timers, restored at :84"
+        },
+        {
+          "check": "order-independent",
+          "status": "checked",
+          "basis": "src/watchForNewVersion.test.ts:65-86 resets all; vitest --sequence.shuffle with seed 20261228 passed"
+        },
+        {
+          "check": "uncontrolled-inputs",
+          "status": "checked",
+          "basis": "fake clock, fetch and online state"
+        },
+        {
+          "check": "no-outside-reach",
+          "status": "checked",
+          "basis": "fetch or axios is always replaced"
+        },
+        {
+          "check": "nothing-skipped",
+          "status": "checked",
+          "basis": "git grep for .skip, .only and .todo: no hit"
+        },
+        {
+          "check": "smell-advisory",
+          "status": "checked",
+          "basis": "read whole, nothing that hides a defect"
+        }
+      ]
+    },
+    {
+      "id": "test:offlineNavigation",
+      "kind": "test",
+      "label": "offlineNavigation.test.ts",
+      "checks": [
+        {
+          "check": "real-path",
+          "status": "checked",
+          "basis": "real vue-router (:1-3), fake fetch and page"
+        },
+        {
+          "check": "assertions-can-fail",
+          "status": "checked",
+          "basis": "the address loaded and the three callbacks"
+        },
+        {
+          "check": "mutation-survives",
+          "status": "finding",
+          "findings": [
+            "done-2026-12-28-06"
+          ]
+        },
+        {
+          "check": "error-paths",
+          "status": "checked",
+          "basis": "offline, site down, hanging and broken screens (:86-430)"
+        },
+        {
+          "check": "async-wait",
+          "status": "checked",
+          "basis": "fake timers, restored at :80"
+        },
+        {
+          "check": "order-independent",
+          "status": "checked",
+          "basis": "src/offlineNavigation.test.ts:46-82 resets all; vitest --sequence.shuffle with seed 20261228 passed"
+        },
+        {
+          "check": "uncontrolled-inputs",
+          "status": "checked",
+          "basis": "fake clock, fetch and online state"
+        },
+        {
+          "check": "no-outside-reach",
+          "status": "checked",
+          "basis": "fetch or axios is always replaced"
+        },
+        {
+          "check": "nothing-skipped",
+          "status": "checked",
+          "basis": "git grep for .skip, .only and .todo: no hit"
+        },
+        {
+          "check": "smell-advisory",
+          "status": "checked",
+          "basis": "read whole, nothing that hides a defect"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "lens": "operations",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "tracking": "#15",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "rating": {
+    "score": 4.5,
+    "rationale": "2 medium, 1 low open: 5 − weights = 4.3, rounded to a half step"
+  },
+  "findings": [
+    {
+      "id": "operations-2026-12-28-01",
+      "fingerprint": "integration:config-files#outbound-timeouts",
+      "title": "Loading the config can hang without end",
+      "item": "integration:config-files",
+      "check": "outbound-timeouts",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The two files are read one after the other with no time limit, and coach, omway and most platform portals wait for them before they show anything. A connection that stalls at that moment leaves the launch screen or an empty page. The files come from the host that just served the page, so this is rare.",
+      "expected": "outbound-timeouts: an explicit timeout on every client.",
+      "improvement": "Give the load a limit as version.json has, and do not save a load that hit it.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 56
+        },
+        {
+          "type": "file",
+          "file": "src/configuration.ts",
+          "line": 46
+        },
+        {
+          "type": "file",
+          "file": "src/deployedVersion.ts",
+          "line": 3,
+          "note": "the 5 second limit version.json has"
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P6: the request has no timeout"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified",
+        "note": "Raised as high; a fresh check kept it and put it at medium."
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "operations-2026-12-28-02",
+      "fingerprint": "integration:version-file#outbound-timeouts",
+      "title": "A stalled version check stops all later checks",
+      "item": "integration:version-file",
+      "check": "outbound-timeouts",
+      "severity": "medium",
+      "effort": "S",
+      "description": "The regular check has no time limit, unlike the check right before a reload. While one hangs, every later check is skipped, so an open tab can miss a new version until the browser itself gives up.",
+      "expected": "outbound-timeouts: an explicit timeout on every client.",
+      "improvement": "Pass the same 5 second limit.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": "src/watchForNewVersion.ts",
+          "line": 120,
+          "note": "no timeout passed"
+        },
+        {
+          "type": "file",
+          "file": "src/watchForNewVersion.ts",
+          "line": 115,
+          "note": "skipped while one is under way"
+        },
+        {
+          "type": "command",
+          "command": "vitest run src/zz-probe.test.ts src/zz-ssr.test.ts (probe in the audit worktree, removed after)",
+          "output": "P9: one hanging request, and in 60 intervals no second one"
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified"
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    },
+    {
+      "id": "operations-2026-12-28-03",
+      "fingerprint": "integration:github-packages#unsafe-calls-idempotent",
+      "title": "A release that fails after publishing cannot be finished by a rerun",
+      "item": "integration:github-packages",
+      "check": "unsafe-calls-idempotent",
+      "severity": "low",
+      "effort": "S",
+      "description": "When the package is published but making the GitHub Release fails, running the job again stops at publishing, as that version already exists. The release then has to be made by hand. The template this was copied from does the same.",
+      "expected": "unsafe-calls-idempotent: a repeated call with side effects is safe to repeat.",
+      "improvement": "Tolerate a version that is already published, in the template first.",
+      "evidence": [
+        {
+          "type": "file",
+          "file": ".github/workflows/publish.yml",
+          "line": 72
+        },
+        {
+          "type": "file",
+          "file": ".github/workflows/publish.yml",
+          "line": 75
+        }
+      ],
+      "status": "new",
+      "verification": {
+        "verdict": "unverified",
+        "note": "From reading; no release was run."
+      },
+      "disposition": {
+        "plan": "awaiting-go"
+      }
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "lens": "operations",
+  "repo": "byhofman/spa-runtime-config",
+  "date": "2026-12-28",
+  "mode": "full",
+  "range": {
+    "from": null,
+    "to": "5ae9ad963bdc4ab2ed5795c1efb76f7d3f6542bb"
+  },
+  "items": [
+    {
+      "id": "app:spa-runtime-config",
+      "kind": "app",
+      "label": "the app as a whole",
+      "checks": [
+        {
+          "check": "secret-history-scan",
+          "status": "blocked",
+          "reason": "gitleaks is not on this machine and was not installed unasked. A pattern search over the whole history found no secret"
+        }
+      ]
+    },
+    {
+      "id": "integration:config-files",
+      "kind": "integration",
+      "label": "application.config.json and application.config.local.json, read in the browser",
+      "checks": [
+        {
+          "check": "logs-no-secrets-or-pii",
+          "status": "checked",
+          "basis": "src/configuration.ts:62 and :68 log the file name, content type and request error; the files are public"
+        },
+        {
+          "check": "golden-signal-metrics",
+          "status": "n/a",
+          "reason": "a browser library; the app decides what it measures"
+        },
+        {
+          "check": "outbound-timeouts",
+          "status": "finding",
+          "findings": [
+            "operations-2026-12-28-01"
+          ]
+        },
+        {
+          "check": "retries-bounded-single-layer",
+          "status": "checked",
+          "basis": "src/configuration.ts:54-71 does not retry"
+        },
+        {
+          "check": "unsafe-calls-idempotent",
+          "status": "n/a",
+          "reason": "reads only, no callbacks"
+        },
+        {
+          "check": "inbound-dedup",
+          "status": "n/a",
+          "reason": "reads only, no callbacks"
+        }
+      ]
+    },
+    {
+      "id": "integration:version-file",
+      "kind": "integration",
+      "label": "version.json, read in the browser",
+      "checks": [
+        {
+          "check": "logs-no-secrets-or-pii",
+          "status": "checked",
+          "basis": "src/deployedVersion.ts:33 logs nothing; src/offlineNavigation.ts:124 and :133 log the router's error in the person's own console"
+        },
+        {
+          "check": "golden-signal-metrics",
+          "status": "n/a",
+          "reason": "a browser library; the app decides what it measures"
+        },
+        {
+          "check": "outbound-timeouts",
+          "status": "finding",
+          "findings": [
+            "operations-2026-12-28-02"
+          ]
+        },
+        {
+          "check": "retries-bounded-single-layer",
+          "status": "checked",
+          "basis": "src/offlineNavigation.ts:162-163 doubles from 5 to 60 seconds and ends when the person goes elsewhere; no jitter, on one small static file"
+        },
+        {
+          "check": "unsafe-calls-idempotent",
+          "status": "n/a",
+          "reason": "reads only, no callbacks"
+        },
+        {
+          "check": "inbound-dedup",
+          "status": "n/a",
+          "reason": "reads only, no callbacks"
+        }
+      ]
+    },
+    {
+      "id": "integration:github-packages",
+      "kind": "integration",
+      "label": "Publishing to GitHub Packages and GitHub Releases on a tag",
+      "checks": [
+        {
+          "check": "logs-no-secrets-or-pii",
+          "status": "checked",
+          "basis": ".github/workflows/publish.yml:63 and :78 pass the token as env; no step prints it"
+        },
+        {
+          "check": "golden-signal-metrics",
+          "status": "n/a",
+          "reason": "a release job, no callbacks; GitHub shows its result"
+        },
+        {
+          "check": "outbound-timeouts",
+          "status": "checked",
+          "basis": "GitHub's own job limit applies; nobody waits on it"
+        },
+        {
+          "check": "retries-bounded-single-layer",
+          "status": "checked",
+          "basis": "no retry in the workflow"
+        },
+        {
+          "check": "unsafe-calls-idempotent",
+          "status": "finding",
+          "findings": [
+            "operations-2026-12-28-03"
+          ]
+        },
+        {
+          "check": "inbound-dedup",
+          "status": "n/a",
+          "reason": "a release job, no callbacks; GitHub shows its result"
+        }
+      ]
+    }
+  ]
+}
