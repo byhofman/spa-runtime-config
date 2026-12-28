@@ -346,19 +346,6 @@ describe('retryOfflineNavigation', () => {
         expect(page.assign).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/costs')
     })
 
-    it('says nothing of a retry in place that the person left', async () => {
-        reloadAllowed = false
-        await tap('/costs')
-        loadCosts = () => new Promise(() => {})
-        await comeOnline()
-
-        await router.push('/cached')
-        await settle()
-
-        expect(opened).not.toHaveBeenCalled()
-        expect(failed).not.toHaveBeenCalled()
-    })
-
     it.each([
         ['the person left', () => router.push('/cached')],
         ['was stopped', async () => stop()],
